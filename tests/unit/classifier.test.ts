@@ -113,6 +113,51 @@ describe('Run Classifier Engine (Unit)', () => {
       { maxHr: 203, restingHr: 54, lt1Hr: 151, lt2Hr: 176 }).runType).toBe('long_run');
   });
 
+  it('does not let one drifted rep turn a marathon-pace long run into threshold work', () => {
+    // The 14 Nov 2026 shape: one continuous marathon-pace block that the segmenter
+    // split into seven reps, where only the final rep drifted into the LT2 band.
+    const profile = { maxHr: 203, restingHr: 54, lt1Hr: 157, lt2Hr: 180 };
+    const records = createMockRecords(8508, 150);
+    const work: DetectedInterval[] = [];
+    const repHr = [163, 165, 164, 166, 169, 172, 178];
+    const repDuration = [400, 300, 300, 550, 1200, 1500, 1300];
+    let start = 1200;
+    for (let index = 0; index < repHr.length; index++) {
+      work.push({
+        intervalIndex: index * 2 + 1, type: 'work', startSeconds: start, durationSeconds: repDuration[index],
+        distanceMeters: repDuration[index] * 3.1, avgSpeedMps: 3.1, avgPaceSecKm: 322,
+        avgHeartRate: repHr[index], maxHeartRate: repHr[index] + 4, avgCadence: 189
+      });
+      for (let second = start; second < start + repDuration[index]; second++) records[second].heartRate = repHr[index];
+      start += repDuration[index] + 60;
+    }
+    const result = classifyRun({ ...baseMetadata, totalDurationSeconds: 8508, avgHeartRate: 164 }, records, baseEconomy, work, profile);
+    expect(result.runType).toBe('long_run');
+    expect(result.evidence.ruleId).toBe('long_run_with_marathon_pace');
+  });
+
+  it('still calls a long threshold block threshold work when it is the session\'s work', () => {
+    // Guards the fix above: a single long qualifying rep is enough when it carries
+    // the work time, e.g. strides followed by a 20-minute LT2 block.
+    const profile = { maxHr: 203, restingHr: 54, lt1Hr: 157, lt2Hr: 180 };
+    const records = createMockRecords(3600, 150);
+    const work: DetectedInterval[] = [];
+    const spec: [number, number][] = [[60, 168], [60, 170], [60, 169], [1200, 179]];
+    let start = 600;
+    for (let index = 0; index < spec.length; index++) {
+      const [duration, hr] = spec[index];
+      work.push({
+        intervalIndex: index * 2 + 1, type: 'work', startSeconds: start, durationSeconds: duration,
+        distanceMeters: duration * 3.4, avgSpeedMps: 3.4, avgPaceSecKm: 294,
+        avgHeartRate: hr, maxHeartRate: hr + 3, avgCadence: 190
+      });
+      for (let second = start; second < start + duration; second++) records[second].heartRate = hr;
+      start += duration + 60;
+    }
+    expect(classifyRun({ ...baseMetadata, totalDurationSeconds: 3600, avgHeartRate: 170 }, records, baseEconomy, work, profile).runType)
+      .toBe('threshold_lt2');
+  });
+
   it('classifies as intervals_vo2 when 2+ work reps are detected', () => {
     const intervals: DetectedInterval[] = [
       { intervalIndex: 1, type: 'work', startSeconds: 100, durationSeconds: 180, distanceMeters: 900, avgSpeedMps: 5.0, avgPaceSecKm: 200, avgHeartRate: 175, maxHeartRate: 175, avgCadence: 180 },

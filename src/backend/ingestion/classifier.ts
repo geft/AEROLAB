@@ -254,7 +254,27 @@ export function classifyRun(
     (zoneDist.z5Pct < 15) &&
     (avgHr <= lt1 + 6 || (zoneDist.z1Pct + zoneDist.z2Pct >= 50));
 
-  // 2. Evaluate Structured Work Intervals (Threshold vs VO2 Max vs Failed)
+  // 2. A long run whose quality is one sustained sub-threshold block is a
+  //    marathon-pace long run, not a threshold or tempo session: the warmup and
+  //    cooldown are genuine endurance work and the block is the session's purpose.
+  //    Classifying it as a quality session would drop the run out of the long-run
+  //    record entirely.
+  //    This has to run before the interval rules. A marathon-pace block drifts
+  //    above the band floor over its last minutes through cardiac drift alone, and
+  //    that single drifted rep is indistinguishable from threshold work once the
+  //    interval rules have been applied first.
+  //    Two hours on feet is the separator, and a majority of threshold reps vetoes
+  //    it, so a genuinely long threshold session cannot be pulled down to long_run.
+  const marathonPace = marathonPaceBlock(workIntervals, profile);
+  if (marathonPace && metadata.totalDurationSeconds >= MARATHON_PACE_LONG_RUN_MIN_SECONDS &&
+      supportedRepCount < Math.max(1, Math.ceil(workIntervals.length / 2))) {
+    return result('long_run_with_marathon_pace', {
+      runType: 'long_run', confidence: 0.9,
+      reason: `Marathon-pace long run (${(marathonPace.durationSeconds / 60).toFixed(0)} mins continuous above LT1 and below the LT2 band, ${durationMin.toFixed(0)} mins on feet)`
+    }, { tempoWorkSeconds: tempoRepSeconds, marathonPaceBlockSeconds: marathonPace.durationSeconds });
+  }
+
+  // 2b. Evaluate Structured Work Intervals (Threshold vs VO2 Max vs Failed)
   //    Structure = rep count + work/recovery durations + regularity.
   //    Intensity = profile-relative HR zone occupancy.
   if (workIntervals.length >= 1) {
@@ -339,20 +359,6 @@ export function classifyRun(
       confidence: 0.88,
       reason: `Sustained lactate threshold tempo effort (${thresholdHrPct.toFixed(0)}% near or above the LT2 training band, profile-relative)`
     });
-  }
-
-  // A long run whose quality is one sustained sub-threshold block is a
-  // marathon-pace long run, not a tempo session: the warmup and cooldown are
-  // genuine endurance work and the block is the session's purpose. Classifying
-  // it as tempo would drop the run out of the long-run record entirely.
-  // Two hours on feet separates a marathon-pace long run from a tempo session
-  // that merely crosses the long-duration floor.
-  const marathonPace = marathonPaceBlock(workIntervals, profile);
-  if (marathonPace && metadata.totalDurationSeconds >= MARATHON_PACE_LONG_RUN_MIN_SECONDS) {
-    return result('long_run_with_marathon_pace', {
-      runType: 'long_run', confidence: 0.9,
-      reason: `Marathon-pace long run (${(marathonPace.durationSeconds / 60).toFixed(0)} mins continuous above LT1 and below the LT2 band, ${durationMin.toFixed(0)} mins on feet)`
-    }, { tempoWorkSeconds: tempoRepSeconds });
   }
 
   // Sustained upper-aerobic work can be diluted by easy warmup/cooldown.
