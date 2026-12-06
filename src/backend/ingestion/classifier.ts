@@ -19,7 +19,8 @@ export const CLASSIFICATION_TELEMETRY_POLICY = {
   thresholdRepPct: 50, thresholdMeanTolerance: 0.5, thresholdMeanMinPct: 25,
   summaryHrDisagreement: 8,
   tempoRepMinSeconds: 90, tempoRepMinTotalSeconds: 300, tempoRepSharePct: 25,
-  tempoRepLt1MarginBpm: 2
+  tempoRepLt1MarginBpm: 2,
+  enduranceRaceMinThresholdSeconds: 75 * 60, enduranceRaceMinThresholdPct: 50
 } as const;
 
 export interface ClassificationResult {
@@ -221,6 +222,21 @@ export function classifyRun(
     });
   }
 
+  // Long endurance races (half-marathon / marathon) cannot stay at near-max HR,
+  // and aid stations or late-race walk breaks split them into apparent intervals.
+  // Sustaining LT2-band effort well beyond normal threshold-workout volume as
+  // the majority of running time is physiologically a race, not a training set.
+  const thresholdHrPct = validHrSeconds > 0 ? thresholdHrSeconds / validHrSeconds * 100 : 0;
+  if (intensityObserved &&
+      thresholdHrSeconds >= policy.enduranceRaceMinThresholdSeconds &&
+      thresholdHrPct >= policy.enduranceRaceMinThresholdPct) {
+    return result('endurance_race', {
+      runType: 'race',
+      confidence: 0.88,
+      reason: `Endurance race effort (${(thresholdHrSeconds / 60).toFixed(0)}m in or above the LT2 band, ${thresholdHrPct.toFixed(0)}% of running time)`
+    });
+  }
+
   // 1b. Check for Galloway Run/Walk method
   // Galloway sessions have repeated scheduled walk breaks interspersed with easy running.
   // We identify:
@@ -352,7 +368,6 @@ export function classifyRun(
   }
 
   // 3. Continuous Threshold / Tempo check (profile-relative zone occupancy)
-  const thresholdHrPct = validHrSeconds > 0 ? thresholdHrSeconds / validHrSeconds * 100 : 0;
   if (intensityObserved && thresholdHrPct >= policy.continuousThresholdPct) {
     return result('continuous_threshold', {
       runType: 'threshold_lt2',

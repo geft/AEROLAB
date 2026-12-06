@@ -1,4 +1,4 @@
-export const CLASSIFICATION_RULE_IDS = ['continuous_race', 'structured_threshold', 'structured_vo2',
+export const CLASSIFICATION_RULE_IDS = ['continuous_race', 'endurance_race', 'structured_threshold', 'structured_vo2',
   'aerobic_run_walk', 'continuous_threshold', 'structured_tempo', 'long_run_with_marathon_pace',
   'long_duration', 'low_hrr_recovery', 'aerobic_default'] as const;
 export type ClassificationRuleId = typeof CLASSIFICATION_RULE_IDS[number];

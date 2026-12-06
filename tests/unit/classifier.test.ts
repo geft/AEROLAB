@@ -136,6 +136,62 @@ describe('Run Classifier Engine (Unit)', () => {
     expect(result.evidence.ruleId).toBe('long_run_with_marathon_pace');
   });
 
+  it('classifies a marathon-length LT2-band effort with aid-station breaks as an endurance race', () => {
+    // The 6 Dec 2026 marathon shape: ~4.5h total, ~3h in the LT2 band (176-184 bpm)
+    // with brief aid-station pauses and late walk breaks slicing it into apparent reps.
+    const profile = { maxHr: 203, restingHr: 54, lt1Hr: 157, lt2Hr: 180 };
+    const totalSeconds = 16000;
+    const records = createMockRecords(totalSeconds, 170);
+    const intervals: DetectedInterval[] = [];
+    // 10 long LT2-band running blocks (1100s each = 183m total) separated by 60s aid-station walks
+    let cursor = 0;
+    for (let rep = 0; rep < 10; rep++) {
+      for (let s = cursor; s < cursor + 1100; s++) records[s].heartRate = 180;
+      intervals.push({
+        intervalIndex: rep * 2 + 1, type: 'work', startSeconds: cursor, durationSeconds: 1100,
+        distanceMeters: 3100, avgSpeedMps: 2.82, avgPaceSecKm: 355, avgHeartRate: 180, maxHeartRate: 186, avgCadence: 184
+      });
+      cursor += 1100;
+      for (let s = cursor; s < cursor + 60; s++) {
+        records[s].heartRate = 172;
+        records[s].cadence = 115;
+        records[s].speedMps = 1.4;
+      }
+      intervals.push({
+        intervalIndex: rep * 2 + 2, type: 'recovery', startSeconds: cursor, durationSeconds: 60,
+        distanceMeters: 84, avgSpeedMps: 1.4, avgPaceSecKm: 714, avgHeartRate: 172, maxHeartRate: 178, avgCadence: 115
+      });
+      cursor += 60;
+    }
+    const result = classifyRun(
+      { ...baseMetadata, totalDurationSeconds: totalSeconds, avgHeartRate: 176, maxHeartRate: 193 },
+      records, baseEconomy, intervals, profile
+    );
+    expect(result.runType).toBe('race');
+    expect(result.evidence.ruleId).toBe('endurance_race');
+  });
+
+  it('keeps a 60-minute threshold workout and a diluted long run out of endurance_race', () => {
+    const profile = { maxHr: 203, restingHr: 54, lt1Hr: 157, lt2Hr: 180 };
+    // 60m in LT2 band inside an 85m session (< 75m threshold floor) stays threshold_lt2
+    const thresholdRecords = createMockRecords(5100, 145);
+    for (let s = 900; s < 4500; s++) thresholdRecords[s].heartRate = 179;
+    const thresholdResult = classifyRun(
+      { ...baseMetadata, totalDurationSeconds: 5100, avgHeartRate: 169 },
+      thresholdRecords, baseEconomy, [], profile
+    );
+    expect(thresholdResult.runType).toBe('threshold_lt2');
+
+    // 80m in LT2 band diluted across a 200m session (40% < 50% share) does not trigger endurance_race
+    const dilutedRecords = createMockRecords(12000, 145);
+    for (let s = 2000; s < 6800; s++) dilutedRecords[s].heartRate = 179;
+    const dilutedResult = classifyRun(
+      { ...baseMetadata, totalDurationSeconds: 12000, avgHeartRate: 158 },
+      dilutedRecords, baseEconomy, [], profile
+    );
+    expect(dilutedResult.evidence.ruleId).not.toBe('endurance_race');
+  });
+
   it('still calls a long threshold block threshold work when it is the session\'s work', () => {
     // Guards the fix above: a single long qualifying rep is enough when it carries
     // the work time, e.g. strides followed by a 20-minute LT2 block.
