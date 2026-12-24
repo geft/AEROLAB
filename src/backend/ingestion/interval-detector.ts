@@ -36,6 +36,15 @@ const FRAGMENT_LT1_MARGIN_BPM = 8;
  */
 const STRIDE_DECELERATION_SECONDS = 15;
 
+/**
+ * Brisk walking cadence still reaches close to 2.0 m/s (24 Dec 2026: a walk
+ * recovery after a stride ran 1.6-1.86 m/s at 118-125 spm). The old 1.8 m/s
+ * ceiling reset the walk timer on every brisk step, so the stride lost its
+ * recovery and was demoted to a work rep. Anything above 2.0 m/s with a low
+ * cadence is running with cadence dropout, not a walk.
+ */
+const STRIDE_WALK_MAX_SPEED_MPS = 2.0;
+
 /** A stride is followed promptly by sustained walking/rest, rather than a jog.
  * HR may peak in this recovery, so it must not define the burst's end or require
  * an immediate HR drop. Confirm elapsed time, not a count of sparse samples.
@@ -69,7 +78,7 @@ function hasStrideRecovery(records: ActivityRecord[], burstEnd: number): boolean
     const validSpeed = speed != null && Number.isFinite(speed) && speed >= 0;
     const validCadence = cadence != null && Number.isFinite(cadence) && cadence >= 0;
     const walking = validSpeed
-      ? speed <= 1.8 && (!validCadence || cadence < 128)
+      ? speed <= STRIDE_WALK_MAX_SPEED_MPS && (!validCadence || cadence < 128)
       : validCadence && cadence > 0 && cadence < 128;
     if (!walking || seconds <= 0 || seconds > MAX_OBSERVED_GAP_SECONDS) {
       slowStart = null;

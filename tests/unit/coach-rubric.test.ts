@@ -756,6 +756,32 @@ describe('Walk-break classification', () => {
     expect(completion?.label).toBe('Unbroken Session');
   });
 
+  it('treats a walk after an easy-run stride as the stride recovery even when HR peaks late', () => {
+    const records: any[] = [];
+    let t = 0, dist = 0;
+    const push = (sec: number, hr: number, cad: number, speed: number) => {
+      for (let i = 0; i < sec; i++) {
+        records.push({ elapsed_seconds: t, heart_rate: hr, cadence: cad, speed_mps: speed, distance_m: dist, altitude_m: 20 });
+        t += 1; dist += speed;
+      }
+    };
+    push(300, 140, 172, 3.0);
+    push(28, 154, 190, 4.3);
+    push(40, 169, 115, 1.7);
+    push(300, 140, 172, 3.0);
+    const graded = gradeRun({
+      ...baseAerobic,
+      records,
+      intervals: [
+        { type: 'recovery', start_seconds: 0, duration_seconds: 300 },
+        { type: 'stride', start_seconds: 300, duration_seconds: 28 },
+        { type: 'recovery', start_seconds: 328, duration_seconds: 40 }
+      ]
+    });
+    expect(graded.walkAudit?.recoveryWalkSec).toBeGreaterThanOrEqual(30);
+    expect(graded.walkAudit?.intrusiveWalkSec).toBe(0);
+  });
+
   it('does not charge for walk breaks unless the session was mostly walking', () => {
     // Deliberate ceiling-control walking: full marks on the integrity gate
     const direct = gradeRun({

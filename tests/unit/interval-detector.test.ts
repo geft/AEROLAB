@@ -521,5 +521,34 @@ describe('Interval & Stride Detector (Unit)', () => {
         .filter(i => i.type === 'stride');
       expect(strides).toHaveLength(1);
     });
+
+    it('confirms a stride when the prompt walk recovery includes brisk walking above 1.8 m/s', () => {
+      // 24 Dec 2026: a 28 s stride, then deceleration and a brisk recovery walk
+      // at 118-125 spm that reached 1.86 m/s while delayed HR peaked at 169.
+      let sec = 0;
+      let dist = 0;
+      const records: ActivityRecord[] = [];
+      const push = (step: number, cad: number, spd: number, hr: number) => {
+        records.push({ ...makeRecord(sec, cad, spd, hr), elapsedSeconds: sec, distanceMeters: dist });
+        sec += step;
+        dist += spd * step;
+      };
+      for (let i = 0; i < 250; i++) push(4, 175, 2.45, 143);
+      for (const [step, cad, spd] of [[4, 190, 4.15], [4, 190, 4.25], [4, 190, 4.12], [4, 187, 4.18], [4, 185, 4.10], [4, 185, 4.18], [4, 190, 4.33]] as const) {
+        push(step, cad, spd, 154);
+      }
+      push(1, 0, 2.08, 155); // deceleration
+      push(4, 128, 1.27, 154); // still slowing
+      const walk: [number, number, number, number][] = [
+        [1, 118, 1.20, 159], [2, 118, 1.61, 166], [2, 0, 1.64, 169], [4, 125, 1.83, 166],
+        [2, 123, 1.86, 163], [3, 125, 1.86, 159], [3, 121, 1.84, 156], [3, 118, 1.79, 153],
+        [3, 118, 1.71, 150], [3, 119, 1.64, 147], [5, 121, 1.62, 142]
+      ];
+      for (const [step, cad, spd, hr] of walk) push(step, cad, spd, hr);
+      for (let i = 0; i < 60; i++) push(4, 178, 2.6, 140);
+      const strides = detectIntervals(records, { stridePaceAnchorSecKm: 274 }).filter(i => i.type === 'stride');
+      expect(strides).toHaveLength(1);
+      expect(strides[0].durationSeconds).toBeGreaterThanOrEqual(20);
+    });
   });
 });

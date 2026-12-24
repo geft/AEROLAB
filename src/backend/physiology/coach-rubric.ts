@@ -11,21 +11,27 @@ export function gradeRun(input: RubricInput): RubricResult {
   // Detected recovery intervals are the session's prescribed breaks, so walking
   // inside them is design rather than a shortfall. Only real breaks count: a
   // "recovery" row that spans 20 minutes is a segment label, not a prescription,
-  // and aerobic runs have no prescribed breaks at all.
-  const recoveryWindows = family === 'aerobic'
-    ? []
-    : (input.intervals || []).map(coachingInterval)
-        .filter((i) => i.type === 'recovery' || i.type === 'rest')
-        .map((i) => {
-          const from = i.startSeconds;
-          return { from, to: from + (i.durationSeconds) };
-        })
-        .filter((w: { from: number; to: number }) => {
-          const len = w.to - w.from;
-          return len >= 20 && len <= 600;
-        });
+  // and aerobic runs have no prescribed breaks beyond the walk recovery a
+  // stride earns. That stride recovery must count, or the stride's delayed HR
+  // peak makes its walk look like an intrusive mid-run correction.
+  const intervals = (input.intervals || []).map(coachingInterval);
+  const recoveryWindows = intervals
+    .map((i, index) => {
+      if (i.type !== 'recovery' && i.type !== 'rest') return null;
+      if (family === 'aerobic') {
+        const previousEffort = intervals.slice(0, index).reverse().find(p => p.type !== 'recovery' && p.type !== 'rest');
+        if (previousEffort?.type !== 'stride') return null;
+      }
+      const from = i.startSeconds;
+      return { from, to: from + i.durationSeconds };
+    })
+    .filter((w): w is { from: number; to: number } => {
+      if (!w) return false;
+      const len = w.to - w.from;
+      return len >= 20 && len <= 600;
+    });
   const workWindows = family !== 'aerobic'
-    ? (input.intervals || []).map(coachingInterval).filter((i) => i.type === 'work').map((i) => {
+    ? intervals.filter((i) => i.type === 'work').map((i) => {
         const from = i.startSeconds;
         const duration = i.durationSeconds;
         return { from, to: from + duration };
