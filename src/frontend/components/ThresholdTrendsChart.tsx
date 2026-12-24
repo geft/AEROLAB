@@ -260,11 +260,11 @@ export const ThresholdTrendsChart: React.FC<ThresholdTrendsChartProps> = ({
   }, [currentThresholds, metric, getY]);
 
   const hasData = lt1Points.length > 0 || lt2Points.length > 0 || runWalkPoints.length > 0;
-  const selectablePoints = [
+  const selectablePoints = useMemo(() => [
     ...lt1Points.map(item => ({ type: 'lt1' as const, item })),
     ...runWalkPoints.map(item => ({ type: 'lt1' as const, item })),
     ...lt2Points.map(item => ({ type: 'lt2' as const, item }))
-  ].sort((a, b) => a.item.effective_date.localeCompare(b.item.effective_date));
+  ].sort((a, b) => a.item.effective_date.localeCompare(b.item.effective_date)), [lt1Points, runWalkPoints, lt2Points]);
   const selectedPointIndex = selectedPoint
     ? selectablePoints.findIndex(point => point.type === selectedPoint.type && point.item.effective_date === selectedPoint.item.effective_date && point.item.isEvidence === selectedPoint.item.isEvidence)
     : 0;
@@ -275,11 +275,16 @@ export const ThresholdTrendsChart: React.FC<ThresholdTrendsChartProps> = ({
       ? (metric === 'pace' ? point.item.lt1_pace_sec_km : point.item.lt1_hr)
       : (metric === 'pace' ? point.item.lt2_pace_sec_km : point.item.lt2_hr);
     if (value == null) return;
-    setSelectedPoint({
-      type: point.type,
-      item: point.item,
-      x: getX(point.item.effective_date),
-      y: getY(value)
+    setSelectedPoint(prev => {
+      if (prev && prev.type === point.type && prev.item.effective_date === point.item.effective_date && prev.item.isEvidence === point.item.isEvidence) {
+        return prev;
+      }
+      return {
+        type: point.type,
+        item: point.item,
+        x: getX(point.item.effective_date),
+        y: getY(value)
+      };
     });
   };
 
