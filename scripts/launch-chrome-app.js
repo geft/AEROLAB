@@ -18,7 +18,7 @@ import net from 'net';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import process from 'process';
 import { fileURLToPath } from 'url';
 
@@ -167,7 +167,7 @@ async function main() {
       AEROLAB_SESSION_TOKEN: sessionToken,
       AEROLAB_APP_ROOT: rootDir,
       AEROLAB_UPDATE_DIR: updateDir,
-      AEROLAB_UPDATE_PROTOCOL: '1',
+      ...(browser ? { AEROLAB_UPDATE_PROTOCOL: '1' } : {}),
       AEROLAB_DEPLOYMENT_HOME: path.join(process.env.APPDATA || os.homedir(), 'AEROLAB', 'Vercel'),
       // Mark the packaged desktop engine as a production build so developer
       // routes (/api/dev/*) are never mounted in a shipped installer.
@@ -264,7 +264,26 @@ async function main() {
       removePendingMarker();
       return null;
     }
-    return payload;
+    const resolvedUpdateDir = path.resolve(updateDir);
+    const resolvedInstaller = path.resolve(payload.installerPath);
+    const relative = path.relative(resolvedUpdateDir, resolvedInstaller);
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+      removePendingMarker();
+      return null;
+    }
+    if (typeof payload.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(payload.sha256)) {
+      try {
+        const digest = createHash('sha256').update(fs.readFileSync(resolvedInstaller)).digest('hex');
+        if (digest !== payload.sha256.toLowerCase()) {
+          removePendingMarker();
+          return null;
+        }
+      } catch {
+        removePendingMarker();
+        return null;
+      }
+    }
+    return { ...payload, installerPath: resolvedInstaller };
   }
 
   function applyPendingUpdate(pending) {

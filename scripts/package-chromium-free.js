@@ -21,19 +21,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-console.log('🚀 Packaging Chromium-Free AEROLAB Distribution...');
-
-// 1. Ensure fresh build
-execSync('node scripts/build-all.js', { cwd: rootDir, stdio: 'inherit' });
+console.log('[AEROLAB] Packaging Chromium-Free Distribution...');
 
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 
 // Version resolution order: explicit RELEASE_VERSION (exported by CI) > package.json > newest v-tag.
-// The version ends up in the installer filename, so when CI supplies one it must win outright;
-// otherwise the artifact name could drift from the GitHub Release tag.
-let version = pkg.version || '1.0.0';
+// Resolve before running build-all.js so version.json, DisplayVersion, and the installer filename always match.
+let version = '';
 if (process.env.RELEASE_VERSION) {
   version = process.env.RELEASE_VERSION;
+} else if (pkg.version) {
+  version = String(pkg.version);
 } else {
   try {
     const gitTag = execSync('git describe --tags --abbrev=0', { cwd: rootDir, stdio: ['pipe', 'pipe', 'ignore'] }).toString().trim();
@@ -44,8 +42,15 @@ if (process.env.RELEASE_VERSION) {
 }
 
 // Keep the version safe to embed in a filename / release asset name.
-version = String(version).trim().replace(/[^0-9A-Za-z._-]/g, '');
+version = String(version).trim().replace(/^v/, '').replace(/[^0-9A-Za-z._-]/g, '');
 if (!version) version = '1.0.0';
+
+// 1. Ensure fresh build with matching APP_VERSION
+execSync('node scripts/build-all.js', {
+  cwd: rootDir,
+  stdio: 'inherit',
+  env: { ...process.env, APP_VERSION: version }
+});
 
 const targetDir = path.join(rootDir, 'release', 'AEROLAB-ChromiumFree');
 const zipFile = path.join(rootDir, 'release', `AEROLAB-Windows-v${version}.zip`);
@@ -149,31 +154,20 @@ fs.copyFileSync(
   path.join(scriptsDest, 'vercel-cli.js')
 );
 
-// 4. Copy essential production node_modules
-const prodModules = ['better-sqlite3', 'express', 'cors', 'dotenv'];
+// 4. Copy essential production node_modules (server.cjs bundles everything except better-sqlite3)
+const prodModules = ['better-sqlite3'];
 const nodeModulesDest = path.join(targetDir, 'node_modules');
 
 for (const mod of prodModules) {
   const srcMod = path.join(rootDir, 'node_modules', mod);
   if (fs.existsSync(srcMod)) {
-    console.log(`📦 Copying module: ${mod}...`);
+    console.log(`[AEROLAB] Copying module: ${mod}...`);
     copyRecursive(srcMod, path.join(nodeModulesDest, mod));
   }
 }
 
-// Also copy dependencies of dependencies needed for better-sqlite3 and express
-const extraDependencies = [
-  'bindings', 'file-uri-to-path', 'prebuild-install',
-  'accepts', 'array-flatten', 'body-parser', 'content-disposition',
-  'content-type', 'cookie', 'cookie-signature', 'debug', 'depd',
-  'encodeurl', 'escape-html', 'etag', 'finalhandler', 'fresh',
-  'http-errors', 'merge-descriptors', 'methods', 'on-finished',
-  'parseurl', 'path-to-regexp', 'proxy-addr', 'qs', 'range-parser',
-  'safe-buffer', 'send', 'serve-static', 'setprototypeof', 'statuses',
-  'type-is', 'utils-merge', 'vary', 'ms', 'mime-types', 'mime-db',
-  'raw-body', 'unpipe', 'iconv-lite', 'bytes', 'inherits', 'toidentifier',
-  'media-typer', 'destroy', 'ee-first', 'forwarded', 'ipaddr.js', 'safer-buffer'
-];
+// Native-binding helpers loaded dynamically by better-sqlite3 at runtime
+const extraDependencies = ['bindings', 'file-uri-to-path', 'prebuild-install'];
 
 for (const extra of extraDependencies) {
   const srcExtra = path.join(rootDir, 'node_modules', extra);

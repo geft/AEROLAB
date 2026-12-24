@@ -98,14 +98,13 @@ export const BUILD_INFO: BuildInfo = ${JSON.stringify(buildInfo, null, 2)};
 
 const frontendVersionPath = path.join(rootDir, 'src', 'frontend', 'version.ts');
 fs.writeFileSync(frontendVersionPath, versionTsContent, 'utf8');
-console.log(`🏷️ Build info generated: v${version} (${gitCommit}) [${buildDate}] -> ${frontendVersionPath}`);
+console.log(`[AEROLAB] Build info generated: v${version} (${gitCommit}) [${buildDate}] -> ${frontendVersionPath}`);
 
-// 2. If dist-backend exists or data directory exists, generate version.json for backend
+// 2. Always generate dist-backend/version.json so clean CI builds include commit metadata.
 const distBackendDir = path.join(rootDir, 'dist-backend');
-if (fs.existsSync(distBackendDir)) {
-  fs.writeFileSync(
-    path.join(distBackendDir, 'version.json'),
-    JSON.stringify(buildInfo, null, 2),
-    'utf8'
-  );
-}
+fs.mkdirSync(distBackendDir, { recursive: true });
+fs.writeFileSync(
+  path.join(distBackendDir, 'version.json'),
+  JSON.stringify(buildInfo, null, 2),
+  'utf8'
+);

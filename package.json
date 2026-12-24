@@ -1,8 +1,11 @@
 {
   "name": "run-progress",
-  "version": "1.4.0",
+  "version": "1.5.7",
   "description": "Local Running Progress Dashboard with LT1/LT2 and Running Economy Tracking",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev:backend": "tsx watch src/backend/server.ts",
     "dev:frontend": "vite",
@@ -32,12 +35,8 @@
     "realign": "tsx scripts/realign.ts",
     "classification:report": "tsx scripts/classification-report.ts",
     "app": "node scripts/launch-chrome-app.js",
-    "start:chrome": "node scripts/launch-chrome-app.js",
-    "package:chromium-free": "node scripts/package-chromium-free.js",
-    "package-chromium-free": "node scripts/package-chromium-free.js",
     "package": "node scripts/package-chromium-free.js",
-    "build:installer": "node scripts/package-chromium-free.js",
-    "installer": "node scripts/package-chromium-free.js",
+    "package:chromium-free": "node scripts/package-chromium-free.js",
     "process:fit": "tsx scripts/batch-process-fit.ts"
   },
   "dependencies": {

@@ -168,6 +168,27 @@ namespace AerolabInstaller
          * build is still shutting down, so file replacement retries briefly instead
          * of failing on a transient sharing violation.
          */
+        private static void StopRunningInstances(string targetDir)
+        {
+            string normalizedTarget = Path.GetFullPath(targetDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            int selfPid = Process.GetCurrentProcess().Id;
+            foreach (Process proc in Process.GetProcesses())
+            {
+                if (proc.Id == selfPid) continue;
+                try
+                {
+                    string exePath = proc.MainModule != null ? proc.MainModule.FileName : null;
+                    if (!string.IsNullOrEmpty(exePath) &&
+                        exePath.StartsWith(normalizedTarget, StringComparison.OrdinalIgnoreCase))
+                    {
+                        proc.Kill();
+                        proc.WaitForExit(3000);
+                    }
+                }
+                catch {}
+            }
+        }
+
         private static void Install(string targetDir, Action<string> report)
         {
             report("Creating application directory...");
@@ -175,6 +196,9 @@ namespace AerolabInstaller
             {
                 Directory.CreateDirectory(targetDir);
             }
+
+            report("Stopping running AEROLAB instances...");
+            StopRunningInstances(targetDir);
 
             report("Extracting application files...");
             Stream zipStream = null;
