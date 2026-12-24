@@ -112,6 +112,9 @@ try {
   if (child.exitCode === null) child.kill();
   const resolvedRoot = path.resolve(root);
   const tempRoot = path.resolve(os.tmpdir()) + path.sep;
-  if (!resolvedRoot.startsWith(tempRoot)) throw new Error('Refusing to remove a path outside the temporary directory');
-  fs.rmSync(resolvedRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  if (resolvedRoot.startsWith(tempRoot)) {
+    fs.rmSync(resolvedRoot, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } else {
+    console.error('Refusing to remove a path outside the temporary directory:', resolvedRoot);
+  }
 }

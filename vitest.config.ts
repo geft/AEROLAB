@@ -7,8 +7,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     pool: 'forks',
-    maxWorkers: 1,
-    fileParallelism: false,
+    fileParallelism: true,
     env: {
       DATABASE_PATH: ':memory:'
     },

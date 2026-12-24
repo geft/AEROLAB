@@ -98,7 +98,6 @@ for (const entry of entries) {
   if (entry.dynamic) continue;
 
   const segments = entry.path.split('.');
-  const parent = segments.slice(0, -1).join('.');
   const parentLeaf = segments.length > 1 ? segments[segments.length - 2] : null;
 
   // A namespace indexed at runtime (e.g. `t.runTypes[run.run_type]`, or

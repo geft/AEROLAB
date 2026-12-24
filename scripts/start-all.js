@@ -63,7 +63,7 @@ function cleanup() {
       backend.kill('SIGTERM');
       frontend.kill('SIGTERM');
     }
-  } catch {}
+  } catch { /* processes may already have exited */ }
   process.exit(0);
 }
 

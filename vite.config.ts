@@ -20,11 +20,26 @@ export default defineConfig(({ mode }) => ({
     'import.meta.env.VITE_AEROLAB_TARGET': JSON.stringify(mode.startsWith('snapshot') ? 'snapshot' : 'desktop')
   },
   ...(mode.startsWith('snapshot') ? { publicDir: 'snapshot-public' } : {}),
-  build: mode === 'snapshot'
-    ? { outDir: 'dist-snapshot', emptyOutDir: true }
-    : mode === 'snapshot-template'
-      ? { outDir: 'dist-snapshot-template', emptyOutDir: true }
-      : undefined,
+  build: {
+    ...(mode === 'snapshot'
+      ? { outDir: 'dist-snapshot', emptyOutDir: true }
+      : mode === 'snapshot-template'
+        ? { outDir: 'dist-snapshot-template', emptyOutDir: true }
+        : {}),
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/') || id.includes('node_modules/scheduler/')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/lucide-react/')) {
+            return 'vendor-icons';
+          }
+          return undefined;
+        }
+      }
+    }
+  },
   server: {
     port: 5173,
     strictPort: true,

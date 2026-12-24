@@ -100,8 +100,7 @@ export default tseslint.config(
       'scratch/**',
       'data/**',
       '*.config.js',
-      '*.config.ts',
-      'scripts/**'
+      '*.config.ts'
     ]
   },
 
@@ -209,6 +208,29 @@ export default tseslint.config(
   // Tests may use `any` freely for mocks.
   {
     files: ['tests/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off'
+    }
+  },
+
+  // Node CLI and build scripts run in Node.js (globals + practical `any` allowance).
+  {
+    files: ['scripts/**/*.{js,mjs,ts}'],
+    languageOptions: {
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        Buffer: 'readonly',
+        URL: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        fetch: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly'
+      }
+    },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off'
     }

@@ -249,7 +249,7 @@ async function main() {
   function removePendingMarker() {
     try {
       fs.rmSync(pendingUpdatePath, { force: true });
-    } catch {}
+    } catch { /* best-effort cleanup */ }
   }
 
   function readPendingUpdate() {
@@ -299,7 +299,7 @@ async function main() {
         `[${new Date().toISOString()}] applying ${version} from ${pending.installerPath}\n`,
         'utf8'
       );
-    } catch {}
+    } catch { /* best-effort logging */ }
 
     // Close only this app window (its own Chrome profile/process tree), never the
     // browser the user is working in.
@@ -311,7 +311,7 @@ async function main() {
           browserProcess.kill();
         }
       }
-    } catch {}
+    } catch { /* process may already have exited */ }
 
     try {
       if (ownsBackend && backendProcess) {
@@ -321,7 +321,7 @@ async function main() {
           backendProcess.kill('SIGTERM');
         }
       }
-    } catch {}
+    } catch { /* process may already have exited */ }
 
     removePendingMarker();
 
@@ -360,7 +360,7 @@ async function main() {
         } else {
           backendProcess.kill('SIGTERM');
         }
-      } catch {}
+      } catch { /* process may already have exited */ }
     }
     process.exit(0);
   }

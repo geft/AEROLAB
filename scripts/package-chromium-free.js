@@ -38,7 +38,7 @@ if (process.env.RELEASE_VERSION) {
     if (gitTag && gitTag.startsWith('v')) {
       version = gitTag.replace(/^v/, '');
     }
-  } catch {}
+  } catch { /* git tag lookup is optional */ }
 }
 
 // Keep the version safe to embed in a filename / release asset name.
@@ -276,7 +276,7 @@ if (process.platform === 'win32') {
       } catch (err) {
         try {
           execSync(`powershell -NoProfile -Command "Remove-Item -Path '${targetDir}' -Recurse -Force -ErrorAction SilentlyContinue"`);
-        } catch {}
+        } catch { /* best-effort cleanup */ }
       }
     }
 

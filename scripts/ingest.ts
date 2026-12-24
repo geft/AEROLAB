@@ -69,7 +69,7 @@ function runIngestion() {
     for (const p of processedFiles) {
       try {
         fs.unlinkSync(p);
-      } catch {}
+      } catch { /* best-effort cleanup */ }
     }
     console.log(`\n🧹 Cleaned up ${processedFiles.length} raw file(s) from ${rawDir}`);
   }

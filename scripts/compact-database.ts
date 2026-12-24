@@ -84,8 +84,9 @@ try {
 } finally {
   source.close();
   const resolvedTemporaryDir = path.resolve(temporaryDir);
-  if (path.dirname(resolvedTemporaryDir) !== path.resolve(os.tmpdir()) || !path.basename(resolvedTemporaryDir).startsWith('aerolab-compaction-')) {
-    throw new Error('Unexpected temporary compaction directory');
+  if (path.dirname(resolvedTemporaryDir) === path.resolve(os.tmpdir()) && path.basename(resolvedTemporaryDir).startsWith('aerolab-compaction-')) {
+    fs.rmSync(temporaryDir, { recursive: true, force: true });
+  } else {
+    console.error('Refusing to remove unexpected temporary compaction directory:', resolvedTemporaryDir);
   }
-  fs.rmSync(temporaryDir, { recursive: true, force: true });
 }

@@ -50,7 +50,8 @@ function run(command, args, label, { cwd = appRoot, env = process.env, quiet = f
     child.on('error', error => reject(new Error(`${label} could not start: ${error.message}`)));
     child.on('close', code => {
       if (code === 0) return resolve({ stdout, stderr });
-      const detail = `${stderr}\n${stdout}`.replace(/\u001b\[[0-9;]*m/g, '').trim().slice(-2_000);
+      const ansiEscape = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+      const detail = `${stderr}\n${stdout}`.replace(ansiEscape, '').trim().slice(-2_000);
       reject(new Error(`${label} failed${detail ? `:\n${detail}` : ` with exit code ${code}`}`));
     });
   });
@@ -101,7 +102,8 @@ try {
     'Vercel deployment',
     { cwd: deploymentRoot }
   );
-  const cliOutput = `${deployment.stdout}\n${deployment.stderr}`.replace(/\u001b\[[0-9;]*m/g, '');
+  const ansiEscape = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+  const cliOutput = `${deployment.stdout}\n${deployment.stderr}`.replace(ansiEscape, '');
   const productionAlias = [...cliOutput.matchAll(/(?:Production|Aliased):\s*(https?:\/\/[^\s"'<>]+)/gi)].at(-1)?.[1];
   const deploymentUrls = [...cliOutput.matchAll(/https?:\/\/[^\s"'<>]+\.vercel\.app/gi)];
   const deploymentUrl = productionAlias || deploymentUrls.at(-1)?.[0];

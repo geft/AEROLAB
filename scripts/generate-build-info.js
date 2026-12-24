@@ -31,7 +31,7 @@ if (process.env.APP_VERSION) {
     if (gitTag && gitTag.startsWith('v')) {
       version = gitTag.replace(/^v/, '');
     }
-  } catch {}
+  } catch { /* git tag lookup is optional */ }
 }
 if (!version) version = '1.0.0';
 
