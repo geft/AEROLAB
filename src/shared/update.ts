@@ -122,14 +122,27 @@ export interface SelectedInstaller {
   checksumUrl: string | null;
 }
 
+function isTrustedReleaseDownloadUrl(url: unknown): url is string {
+  if (typeof url !== 'string' || url.length === 0) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && (
+      parsed.hostname === 'github.com' ||
+      parsed.hostname === 'objects.githubusercontent.com' ||
+      parsed.hostname === 'release-assets.githubusercontent.com'
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Pick the installer published for `version`, preferring an exact name match so
  * a release that also carries older artifacts cannot update to the wrong build.
  */
 export function selectInstaller(assets: ReleaseAsset[], version: string): SelectedInstaller | null {
   const usable = assets.filter(asset =>
-    typeof asset.browser_download_url === 'string' &&
-    asset.browser_download_url.length > 0 &&
+    isTrustedReleaseDownloadUrl(asset.browser_download_url) &&
     INSTALLER_ASSET_PATTERN.test(asset.name)
   );
   if (usable.length === 0) return null;
@@ -138,8 +151,7 @@ export function selectInstaller(assets: ReleaseAsset[], version: string): Select
   const chosen = usable.find(asset => asset.name.toLowerCase() === expected) ?? usable[0];
   const checksum = assets.find(asset =>
     asset.name.toLowerCase() === `${chosen.name}.sha256`.toLowerCase() &&
-    typeof asset.browser_download_url === 'string' &&
-    asset.browser_download_url.length > 0
+    isTrustedReleaseDownloadUrl(asset.browser_download_url)
   );
 
   return {

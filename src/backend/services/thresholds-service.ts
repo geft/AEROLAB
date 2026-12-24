@@ -62,6 +62,14 @@ function activityText(value: unknown, field: string): string | null {
 /** GET /api/thresholds - LT1/LT2 timeline, pace-dependent economy curves, and race predictions */
 export function getThresholdsService(db: Database.Database, runTypeFilter?: string): ThresholdsResponse {
   const evidence = thresholdEvidenceObservations(db);
+  const lt1EvidenceBySource = new Map<string, (typeof evidence.lt1)[number]>();
+  for (const row of evidence.lt1) {
+    if (!lt1EvidenceBySource.has(row.sourceId)) lt1EvidenceBySource.set(row.sourceId, row);
+  }
+  const lt2EvidenceBySource = new Map<string, (typeof evidence.lt2)[number]>();
+  for (const row of evidence.lt2) {
+    if (!lt2EvidenceBySource.has(row.sourceId)) lt2EvidenceBySource.set(row.sourceId, row);
+  }
   const history = db.prepare(`
     SELECT
       p.*,
@@ -76,16 +84,18 @@ export function getThresholdsService(db: Database.Database, runTypeFilter?: stri
     const item = historyRow(value);
     const kind = objectRow(value, 'physiological_thresholds').source_kind as string;
     const key = kind === 'external' ? `external:${item.id}` : item.source_activity_id ?? `orphan:${item.id}`;
-    return { ...item, source_kind: objectRow(value, 'physiological_thresholds').source_kind as string,
-      threshold_evidence_temperature_c: evidence.lt1.find(row => row.sourceId === key)?.temperatureC ?? evidence.lt2.find(row => row.sourceId === key)?.temperatureC ?? null,
-      lt1_evidence_usable: evidence.lt1.find(row => row.sourceId === key)?.usable ?? false,
-      lt1_evidence_hr: evidence.lt1.find(row => row.sourceId === key)?.hr,
-      lt1_evidence_pace: evidence.lt1.find(row => row.sourceId === key)?.pace,
-      lt1_evidence_confidence: evidence.lt1.find(row => row.sourceId === key)?.confidence,
-      lt1_evidence_kind: evidence.lt1.find(row => row.sourceId === key)?.kind,
-      lt1_recovery_fraction: evidence.lt1.find(row => row.sourceId === key)?.recoveryFraction,
-      lt1_running_bout_seconds: evidence.lt1.find(row => row.sourceId === key)?.runningBoutSeconds,
-      lt2_evidence_usable: evidence.lt2.find(row => row.sourceId === key)?.usable ?? false };
+    const lt1Ev = lt1EvidenceBySource.get(key);
+    const lt2Ev = lt2EvidenceBySource.get(key);
+    return { ...item, source_kind: kind,
+      threshold_evidence_temperature_c: lt1Ev?.temperatureC ?? lt2Ev?.temperatureC ?? null,
+      lt1_evidence_usable: lt1Ev?.usable ?? false,
+      lt1_evidence_hr: lt1Ev?.hr,
+      lt1_evidence_pace: lt1Ev?.pace,
+      lt1_evidence_confidence: lt1Ev?.confidence,
+      lt1_evidence_kind: lt1Ev?.kind,
+      lt1_recovery_fraction: lt1Ev?.recoveryFraction,
+      lt1_running_bout_seconds: lt1Ev?.runningBoutSeconds,
+      lt2_evidence_usable: lt2Ev?.usable ?? false };
   });
 
   const currentThresholds = { ...getCurrentThresholds(db), lt1Assessment: getAerobicAssessment(db) };

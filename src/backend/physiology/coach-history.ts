@@ -321,8 +321,8 @@ export function loadCoachHistoryContext(
              aerobic_decoupling_pct, avg_cadence, avg_heart_rate,
              steady_heart_rate, avg_pace_sec_km, steady_pace_sec_km, training_load
       FROM activities
-      WHERE start_time < ?
-      ORDER BY start_time DESC
+      WHERE julianday(start_time) < julianday(?)
+      ORDER BY julianday(start_time) DESC
       LIMIT 400
     `).all(String(activity.start_time)).map(activityFromRow);
 

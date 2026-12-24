@@ -45,7 +45,7 @@ export function getProfileService(db: Database.Database): ProfileResponse | null
       is_configured: isConfigured ? 1 : 0,
       max_hr: hrProfile.hasBaseline ? effectiveMaxHr : null,
       is_max_hr_estimated: 1,
-      preferences: typeof profile.preferences_json === 'string' ? JSON.parse(profile.preferences_json) : null
+      preferences: parsePreferencesJson(profile.preferences_json)
     },
     currentThresholds: hrProfile.hasBaseline ? currentThresholds : null,
     zones: hrProfile.hasBaseline ? zones : null,
@@ -55,6 +55,16 @@ export function getProfileService(db: Database.Database): ProfileResponse | null
     maxHrSource,
     isConfigured
   };
+}
+
+function parsePreferencesJson(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface UpdateProfileInput {
@@ -162,15 +172,17 @@ export function updateProfileService(db: Database.Database, rawUpdates: UpdatePr
   if (sets.length > 0) {
     sets.push(`updated_at = CURRENT_TIMESTAMP`);
     values.push('primary');
-    db.prepare(`UPDATE athlete_profile SET ${sets.join(', ')} WHERE id = ?`).run(...values);
+    db.transaction(() => {
+      db.prepare(`UPDATE athlete_profile SET ${sets.join(', ')} WHERE id = ?`).run(...values);
 
-    if (baselineChanged) {
-      // These columns cache inferred thresholds, not manually entered baselines.
-      db.prepare("UPDATE athlete_profile SET lt1_hr = NULL, lt2_hr = NULL, lt1_min_hr = NULL, lt1_max_hr = NULL WHERE id = 'primary'").run();
-      const thresholds = getCurrentThresholds(db);
-      db.prepare("UPDATE athlete_profile SET lt1_hr = ?, lt2_hr = ?, lt1_min_hr = ?, lt1_max_hr = ? WHERE id = 'primary'")
-        .run(thresholds.lt1Hr, thresholds.lt2Hr, thresholds.lt1Hr - 1, thresholds.lt1Hr + 1);
-    }
+      if (baselineChanged) {
+        // These columns cache inferred thresholds, not manually entered baselines.
+        db.prepare("UPDATE athlete_profile SET lt1_hr = NULL, lt2_hr = NULL, lt1_min_hr = NULL, lt1_max_hr = NULL WHERE id = 'primary'").run();
+        const thresholds = getCurrentThresholds(db);
+        db.prepare("UPDATE athlete_profile SET lt1_hr = ?, lt2_hr = ?, lt1_min_hr = ?, lt1_max_hr = ? WHERE id = 'primary'")
+          .run(thresholds.lt1Hr, thresholds.lt2Hr, thresholds.lt1Hr - 1, thresholds.lt1Hr + 1);
+      }
+    })();
 
     if (process.env.NODE_ENV === 'test') {
       syncedActivitiesCount = recomputeProfileDerivedData(db, baselineChanged);
@@ -191,7 +203,7 @@ export function updateProfileService(db: Database.Database, rawUpdates: UpdatePr
         ...updated,
         max_hr: updatedHr.hasBaseline ? updatedHr.maxHr : null,
         is_max_hr_estimated: 1,
-        preferences: typeof updated.preferences_json === 'string' ? JSON.parse(updated.preferences_json) : null
+        preferences: parsePreferencesJson(updated.preferences_json)
       },
       syncedActivitiesCount,
       syncScheduled

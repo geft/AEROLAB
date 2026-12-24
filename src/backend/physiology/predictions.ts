@@ -120,9 +120,10 @@ export function calculateRacePredictions(
 }
 
 export function formatDuration(seconds: number): string {
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = seconds % 60;
+  const total = Math.max(0, Math.round(seconds));
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
   if (hrs > 0) {
     return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
@@ -130,7 +131,8 @@ export function formatDuration(seconds: number): string {
 }
 
 export function formatPace(secKm: number): string {
-  const mins = Math.floor(secKm / 60);
-  const secs = Math.round(secKm % 60);
+  const rounded = Math.max(0, Math.round(secKm));
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
   return `${mins}:${String(secs).padStart(2, '0')}/km`;
 }

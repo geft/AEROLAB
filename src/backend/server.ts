@@ -9,7 +9,8 @@ import { activitiesRouter } from './routes/activities.js';
 import { thresholdsRouter } from './routes/thresholds.js';
 import { ingestRouter } from './routes/ingest.js';
 import { profileRouter } from './routes/profile.js';
-import { devRouter, snapshotDeploymentRouter } from './routes/dev.js';
+import { devRouter } from './routes/dev.js';
+import { snapshotDeploymentRouter } from './routes/snapshot-deploy.js';
 import { createAutomaticBackupIfDue, databaseRouter } from './routes/database.js';
 import { updateRouter } from './routes/update.js';
 import { requestLogger, globalErrorHandler } from './utils/logger.js';
@@ -63,7 +64,7 @@ export function createServer(options: { sessionToken?: string } = {}) {
     if (devOrigin) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);

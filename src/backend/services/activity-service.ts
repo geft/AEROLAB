@@ -37,15 +37,21 @@ export function getBestEffortsService(db: Database.Database): BestEffortsReport 
 
 /** GET /api/activities/training-load */
 export function getTrainingLoadService(db: Database.Database, daysHistory: number): TrainingLoadResponse {
-  const days = Math.min(180, Math.max(7, daysHistory));
+  const days = Number.isFinite(daysHistory) ? Math.min(180, Math.max(7, Math.trunc(daysHistory))) : 30;
   return { trainingStatus: calculateTrainingStatus(db, days) };
+}
+
+function localTimestampDaysAgo(daysAgo: number): string {
+  const d = new Date(Date.now() - daysAgo * 86400000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 /** GET /api/activities/volume */
 export function getVolumeService(db: Database.Database, query: VolumeQuery): VolumeSummary {
   const period = query.period || 'month';
-  const targetMonth = query.month;
-  const targetYear = query.year;
+  const targetMonth = query.month && /^\d{4}-\d{2}$/.test(query.month) ? query.month : undefined;
+  const targetYear = query.year && /^\d{4}$/.test(query.year) ? query.year : undefined;
 
   let sql = `SELECT id, start_time, distance_meters, duration_seconds, elevation_gain_m, efficiency_factor, run_type, training_load, z1_seconds, z2_seconds, z3_seconds, z4_seconds, z5_seconds FROM activities WHERE 1=1`;
   const params: Array<string | number> = [];
@@ -57,11 +63,14 @@ export function getVolumeService(db: Database.Database, query: VolumeQuery): Vol
     sql += ` AND start_time LIKE ?`;
     params.push(`${targetYear}%`);
   } else if (period === 'week') {
-    sql += ` AND start_time >= datetime('now', '-7 days')`;
+    sql += ` AND start_time >= ?`;
+    params.push(localTimestampDaysAgo(7));
   } else if (period === 'month') {
-    sql += ` AND start_time >= datetime('now', '-30 days')`;
+    sql += ` AND start_time >= ?`;
+    params.push(localTimestampDaysAgo(30));
   } else if (period === 'year') {
-    sql += ` AND start_time >= datetime('now', '-365 days')`;
+    sql += ` AND start_time >= ?`;
+    params.push(localTimestampDaysAgo(365));
   }
 
   sql += ` ORDER BY start_time DESC`;
@@ -174,7 +183,8 @@ export function getProgressHistoryService(db: Database.Database, runTypeFilter: 
     SELECT
       id, start_time, name, run_type, distance_meters, duration_seconds,
       avg_pace_sec_km, avg_heart_rate, efficiency_factor, elevation_gain_m,
-      aerobic_decoupling_pct
+      aerobic_decoupling_pct,
+      z1_seconds, z2_seconds, z3_seconds, z4_seconds, z5_seconds
     FROM activities
     WHERE 1=1
   `;
@@ -229,10 +239,10 @@ export function getProgressHistoryService(db: Database.Database, runTypeFilter: 
 
     // Month aggregation
     if (!monthMap.has(ym)) {
-      const dObj = new Date(`${ym}-01`);
+      const dObj = new Date(`${ym}-01T00:00:00Z`);
       const label = isNaN(dObj.getTime())
         ? ym
-        : dObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        : dObj.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
       monthMap.set(ym, {
         period: ym,
@@ -297,14 +307,21 @@ export function getProgressHistoryService(db: Database.Database, runTypeFilter: 
     y.activeMonthsSet.add(ym);
     y.runs.push(a.id);
 
-    // Heart rate zone 2 accumulation
-    const recs = loadAnalysisRecords(db, a.id);
-    for (const { b, seconds: dt } of observedIntervals(recs, r => r.elapsedSeconds)) {
-      const hr = b.heartRate;
-      if (!hr) continue;
-      m.totalHrSec += dt;
-      if (hr <= lt1Hr) {
-        m.z2Sec += dt;
+    // Heart rate zone 2 accumulation (fast path via precomputed zone columns)
+    const precomputedTotalHrSec =
+      (a.z1_seconds ?? 0) + (a.z2_seconds ?? 0) + (a.z3_seconds ?? 0) + (a.z4_seconds ?? 0) + (a.z5_seconds ?? 0);
+    if (typeof a.z2_seconds === 'number' && precomputedTotalHrSec > 0) {
+      m.z2Sec += (a.z1_seconds ?? 0) + a.z2_seconds;
+      m.totalHrSec += precomputedTotalHrSec;
+    } else {
+      const recs = loadAnalysisRecords(db, a.id);
+      for (const { b, seconds: dt } of observedIntervals(recs, r => r.elapsedSeconds)) {
+        const hr = b.heartRate;
+        if (!hr) continue;
+        m.totalHrSec += dt;
+        if (hr <= lt1Hr) {
+          m.z2Sec += dt;
+        }
       }
     }
   }

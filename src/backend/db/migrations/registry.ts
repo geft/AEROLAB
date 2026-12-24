@@ -133,6 +133,10 @@ export function runSchemaMigrations(db: Database.Database, migrations: Runner): 
     drop('activity_coach_summaries', ['steady_pace_sec_km', 'steady_heart_rate', 'steady_cadence', 'steady_stance_time']);
   });
 
+  register('thresholds-source-activity-idx-v1', () => {
+    db.exec('CREATE INDEX IF NOT EXISTS idx_thresholds_source_activity ON physiological_thresholds(source_activity_id)');
+  });
+
   for (const step of steps) migrations.run(step.id, step.apply);
 }
 

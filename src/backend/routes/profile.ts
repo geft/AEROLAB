@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDatabase } from '../db/client.js';
 import { getProfileService, parseProfileUpdate, updateProfileService } from '../services/profile-service.js';
 import { logger } from '../utils/logger.js';
+import { isDevToolsEnabled } from '../utils/dev-mode.js';
 
 export { getObservedPeakHeartRate } from '../services/profile-service.js';
 export { ageFromDob as calculateAgeFromDob } from '../../shared/heart-rate.js';
@@ -48,7 +49,7 @@ profileRouter.patch('/', (req, res) => {
     res.status(500).json({
       code: 'ERR_PROFILE_SAVE_FAILED',
       error: err.message || 'Database error while saving athlete profile',
-      details: err.stack || String(err)
+      ...(isDevToolsEnabled() ? { details: err.stack || String(err) } : {})
     });
   }
 });

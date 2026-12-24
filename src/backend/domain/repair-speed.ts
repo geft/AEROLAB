@@ -4,10 +4,23 @@ import { MAX_OBSERVED_GAP_SECONDS, sameTimerSegment } from '../physiology/time-s
 /** Repair analysis copies only. Raw samples remain the source for export. */
 export function repairSpeedTelemetry(records: ActivityRecord[]): ActivityRecord[] {
   if (records.length < 20) return records;
-  const speeds = records.flatMap(r => r.speedMps != null && r.speedMps > 0 ? [r.speedMps] : []);
-  const hasDistance = records.filter(r => r.distanceMeters != null && r.distanceMeters > 0).length >= 20;
-  const flat = speeds.length >= 20 && Math.max(...speeds) - Math.min(...speeds) < 0.15 && Math.min(...speeds) > 1;
-  if (!hasDistance || (!flat && speeds.length !== 0)) return records;
+  let speedCount = 0;
+  let minSpeed = Infinity;
+  let maxSpeed = -Infinity;
+  let distanceCount = 0;
+  for (const r of records) {
+    if (r.speedMps != null && r.speedMps > 0) {
+      speedCount++;
+      if (r.speedMps < minSpeed) minSpeed = r.speedMps;
+      if (r.speedMps > maxSpeed) maxSpeed = r.speedMps;
+    }
+    if (r.distanceMeters != null && r.distanceMeters > 0) {
+      distanceCount++;
+    }
+  }
+  const hasDistance = distanceCount >= 20;
+  const flat = speedCount >= 20 && maxSpeed - minSpeed < 0.15 && minSpeed > 1;
+  if (!hasDistance || (!flat && speedCount !== 0)) return records;
   const repaired = records.map((record, index) => {
     if (record.distanceMeters == null || record.timerActive === false) return record;
     let from = index, to = index;

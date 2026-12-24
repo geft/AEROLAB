@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Profile } from '@garmin/fitsdk';
 import { isFitBuffer, isZipBuffer, parseFit, prepareFitExport, toCSV, type FitData, type FitExportOptions } from './fit-core.mjs';
-import { repairSpeedTelemetry, type ActivityRecord, type ParsedCSV } from './csv-parser.js';
+import type { ActivityRecord, ParsedCSV } from './csv-parser.js';
 
 export { isFitBuffer, isZipBuffer, parseFit };
 export interface ParsedFitResult {
@@ -50,7 +50,6 @@ export function parseRunFit(buffer: Buffer, filename: string, existingActivityId
     verticalRatio: nullable(record.vertical_ratio), stanceTimeBalance: nullable(record.stance_time_balance),
     respirationRate: nullable(record.respiration_rate), coreTemperature: nullable(record.core_temperature), fitFields: record,
   }));
-  repairSpeedTelemetry(records);
   return {
     fileHash: crypto.createHash('sha256').update(parsed.sourceFit).digest('hex'),
     metadata: {

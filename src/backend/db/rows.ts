@@ -21,6 +21,8 @@ export interface ProgressActivityDbRow {
   distance_meters: number | null; duration_seconds: number | null; avg_pace_sec_km: number | null;
   avg_heart_rate: number | null; efficiency_factor: number | null; elevation_gain_m: number | null;
   aerobic_decoupling_pct: number | null;
+  z1_seconds: number | null; z2_seconds: number | null; z3_seconds: number | null;
+  z4_seconds: number | null; z5_seconds: number | null;
 }
 
 export interface HeartRateRecordDbRow { elapsed_seconds: number; heart_rate: number | null }
@@ -90,7 +92,12 @@ export function progressActivityFromRow(value: unknown): ProgressActivityDbRow {
     avg_heart_rate: nullableNumber(row, 'avg_heart_rate', 'activities'),
     efficiency_factor: nullableNumber(row, 'efficiency_factor', 'activities'),
     elevation_gain_m: nullableNumber(row, 'elevation_gain_m', 'activities'),
-    aerobic_decoupling_pct: nullableNumber(row, 'aerobic_decoupling_pct', 'activities')
+    aerobic_decoupling_pct: nullableNumber(row, 'aerobic_decoupling_pct', 'activities'),
+    z1_seconds: nullableNumber(row, 'z1_seconds', 'activities'),
+    z2_seconds: nullableNumber(row, 'z2_seconds', 'activities'),
+    z3_seconds: nullableNumber(row, 'z3_seconds', 'activities'),
+    z4_seconds: nullableNumber(row, 'z4_seconds', 'activities'),
+    z5_seconds: nullableNumber(row, 'z5_seconds', 'activities')
   };
 }
 

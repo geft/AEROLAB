@@ -95,6 +95,12 @@ export function parseRunCSV(content: string, filename: string): ParsedCSV {
     const vertOscIdx = headers.findIndex(h => h.includes('vertical_oscillation'));
     const stanceIdx = headers.indexOf('stance_time');
     const stepLenIdx = headers.findIndex(h => h.includes('step_length'));
+    const fracCadIdx = headers.indexOf('fractional_cadence');
+    const powerIdx = headers.indexOf('power');
+    const vertRatioIdx = headers.indexOf('vertical_ratio');
+    const stanceBalIdx = headers.indexOf('stance_time_balance');
+    const respRateIdx = headers.indexOf('respiration_rate');
+    const coreTempIdx = headers.indexOf('core_temperature');
 
     let startTimestampMs = 0;
 
@@ -127,73 +133,19 @@ export function parseRunCSV(content: string, filename: string): ParsedCSV {
         verticalOscillation: parseNullableFloat(vertOscIdx !== -1 ? cols[vertOscIdx] : undefined),
         stanceTime: parseNullableFloat(stanceIdx !== -1 ? cols[stanceIdx] : undefined),
         stepLength: parseNullableFloat(stepLenIdx !== -1 ? cols[stepLenIdx] : undefined),
-        fractionalCadence: parseNullableFloat(cols[headers.indexOf('fractional_cadence')]),
-        power: parseNullableFloat(cols[headers.indexOf('power')]),
-        verticalRatio: parseNullableFloat(cols[headers.indexOf('vertical_ratio')]),
-        stanceTimeBalance: parseNullableFloat(cols[headers.indexOf('stance_time_balance')]),
-        respirationRate: parseNullableFloat(cols[headers.indexOf('respiration_rate')]),
-        coreTemperature: parseNullableFloat(cols[headers.indexOf('core_temperature')]),
+        fractionalCadence: parseNullableFloat(fracCadIdx !== -1 ? cols[fracCadIdx] : undefined),
+        power: parseNullableFloat(powerIdx !== -1 ? cols[powerIdx] : undefined),
+        verticalRatio: parseNullableFloat(vertRatioIdx !== -1 ? cols[vertRatioIdx] : undefined),
+        stanceTimeBalance: parseNullableFloat(stanceBalIdx !== -1 ? cols[stanceBalIdx] : undefined),
+        respirationRate: parseNullableFloat(respRateIdx !== -1 ? cols[respRateIdx] : undefined),
+        coreTemperature: parseNullableFloat(coreTempIdx !== -1 ? cols[coreTempIdx] : undefined),
         fitFields: rawMeta['FIT Export Version'] ? decodeFitFields(headers, cols) : undefined,
       });
     }
   }
 
   const fitMetadata = rawMeta['FIT Metadata'] ? JSON.parse(rawMeta['FIT Metadata']) as Record<string, unknown> : undefined;
-  repairSpeedTelemetry(records);
   return { fileHash, metadata, records, fitMetadata };
-}
-
-/** Both native FIT and legacy CSV ingestion use the same telemetry repair. */
-export function repairSpeedTelemetry(records: ActivityRecord[]): void {
-  // Detect and repair broken/flat speed telemetry (e.g. FIT exports where speed was recorded as a static cumulative average)
-  if (records.length >= 20) {
-    const validSpeeds = records.map(r => r.speedMps).filter((s): s is number => s !== null && s > 0);
-    const hasDistances = records.filter(r => r.distanceMeters !== null && r.distanceMeters > 0).length >= 20;
-
-    let isBrokenSpeed = false;
-    if (validSpeeds.length >= 20) {
-      const minS = Math.min(...validSpeeds);
-      const maxS = Math.max(...validSpeeds);
-      // Flat speed across the entire run despite varied cadence or interval effort
-      if (maxS - minS < 0.15 && minS > 1.0) {
-        isBrokenSpeed = true;
-      }
-    } else if (validSpeeds.length === 0 && hasDistances) {
-      isBrokenSpeed = true;
-    }
-
-    if (isBrokenSpeed && hasDistances) {
-      // Reconstruct instantaneous speed from smoothed delta distance / delta time
-      const windowSec = 5; // 5-second moving window for realistic instantaneous pace
-      for (let i = 0; i < records.length; i++) {
-        const cur = records[i];
-        if (cur.distanceMeters === null) continue;
-
-        // Find window boundary records
-        let prevIdx = i;
-        while (prevIdx > 0 && cur.elapsedSeconds - records[prevIdx].elapsedSeconds < windowSec) {
-          prevIdx--;
-        }
-        let nextIdx = i;
-        while (nextIdx < records.length - 1 && records[nextIdx].elapsedSeconds - cur.elapsedSeconds < windowSec) {
-          nextIdx++;
-        }
-
-        const prev = records[prevIdx];
-        const next = records[nextIdx];
-        if (prev.distanceMeters !== null && next.distanceMeters !== null) {
-          const dt = next.elapsedSeconds - prev.elapsedSeconds;
-          const dd = next.distanceMeters - prev.distanceMeters;
-          if (dt >= 2 && dd >= 0) {
-            const derivedSpd = dd / dt;
-            // Bound realistic human running velocity: 0 to 9 m/s (~1:51/km)
-            cur.speedMps = Number(Math.max(0, Math.min(9.0, derivedSpd)).toFixed(3));
-          }
-        }
-      }
-    }
-  }
-
 }
 
 /** Keep raw fields flat across repeated database CSV exports and reimports. */

@@ -91,11 +91,20 @@ function officialBenchmark(distanceMeters: number): BestEffortTarget | undefined
   return benchmark == null ? undefined : BEST_EFFORT_TARGETS.find(target => target.distanceMeters === benchmark);
 }
 
+const bestEffortsCache = new WeakMap<Database.Database, { key: string; report: BestEffortsReport }>();
+
 /**
  * Retrieves all-time and current calendar year personal bests from database.
  */
-export function getAthleteBestEfforts(db: Database.Database): BestEffortsReport {
-  const currentYearStr = new Date().getFullYear().toString();
+export function getAthleteBestEfforts(db: Database.Database, asOf: Date = new Date()): BestEffortsReport {
+  const currentYearStr = asOf.getFullYear().toString();
+  const cacheKey = `${currentYearStr}:${db.pragma('data_version', { simple: true })}:${(db.prepare('SELECT total_changes() AS n').get() as { n: number }).n}`;
+  if (!db.inTransaction) {
+    const cached = bestEffortsCache.get(db);
+    if (cached && cached.key === cacheKey) {
+      return cached.report;
+    }
+  }
 
   // Find candidate activities that are long enough for standard distances. An
   // official result also qualifies regardless of recorded length: a race whose
@@ -190,9 +199,13 @@ export function getAthleteBestEfforts(db: Database.Database): BestEffortsReport 
     }
   }
 
-  return {
+  const report: BestEffortsReport = {
     allTime: BEST_EFFORT_TARGETS.map(t => allTimeBests.get(t.id)).filter((r): r is BestEffortRecord => Boolean(r)),
     currentYear: BEST_EFFORT_TARGETS.map(t => currentYearBests.get(t.id)).filter((r): r is BestEffortRecord => Boolean(r)),
     targets: BEST_EFFORT_TARGETS.map(t => ({ ...t }))
   };
+  if (!db.inTransaction) {
+    bestEffortsCache.set(db, { key: cacheKey, report });
+  }
+  return report;
 }

@@ -60,5 +60,5 @@ export function currentBuildInfo(): CurrentBuildInfo {
  */
 export function isUpdateInstallSupported(): boolean {
   if (process.platform !== 'win32') return false;
-  return Boolean(process.env.AEROLAB_UPDATE_PROTOCOL?.trim()) && Boolean(process.env.AEROLAB_APP_ROOT?.trim());
+  return process.env.AEROLAB_UPDATE_PROTOCOL?.trim() === '1' && Boolean(process.env.AEROLAB_APP_ROOT?.trim());
 }

@@ -113,36 +113,38 @@ export function deduplicateRuns(db: Database.Database, logger?: (msg: string) =>
       const discardLat = discardId === pair.id1 ? pair.lat1 : pair.lat2;
       const discardLon = discardId === pair.id1 ? pair.lon1 : pair.lon2;
       const keeperLat = keeperId === pair.id1 ? pair.lat1 : pair.lat2;
-      if (!keeperLat && discardLat) {
-        updateKeeperGeo.run(discardLat, discardLon, keeperId);
-      }
+      db.transaction(() => {
+        if (!keeperLat && discardLat) {
+          updateKeeperGeo.run(discardLat, discardLon, keeperId);
+        }
 
-      // Ensure keeper has the best descriptive name
-      if (bestName && bestName !== 'Singapore Running') {
-        updateKeeperName.run(bestName, keeperId);
-      }
+        // Ensure keeper has the best descriptive name
+        if (bestName && bestName !== 'Singapore Running') {
+          updateKeeperName.run(bestName, keeperId);
+        }
 
-      // A timing-mat result must outlive the duplicate it was attached to.
-      const keeperOfficial = readOfficial.get(keeperId) as
-        { official_time_seconds: number | null; official_distance_meters: number | null; official_source: string | null } | undefined;
-      const discardOfficial = readOfficial.get(discardId) as
-        { official_time_seconds: number | null; official_distance_meters: number | null; official_source: string | null } | undefined;
-      if (keeperOfficial?.official_time_seconds == null && discardOfficial?.official_time_seconds != null) {
-        updateKeeperOfficial.run(
-          discardOfficial.official_time_seconds,
-          discardOfficial.official_distance_meters,
-          discardOfficial.official_source,
-          keeperId
-        );
-      }
+        // A timing-mat result must outlive the duplicate it was attached to.
+        const keeperOfficial = readOfficial.get(keeperId) as
+          { official_time_seconds: number | null; official_distance_meters: number | null; official_source: string | null } | undefined;
+        const discardOfficial = readOfficial.get(discardId) as
+          { official_time_seconds: number | null; official_distance_meters: number | null; official_source: string | null } | undefined;
+        if (keeperOfficial?.official_time_seconds == null && discardOfficial?.official_time_seconds != null) {
+          updateKeeperOfficial.run(
+            discardOfficial.official_time_seconds,
+            discardOfficial.official_distance_meters,
+            discardOfficial.official_source,
+            keeperId
+          );
+        }
 
-      // Purge discard
-      deleteSplits.run(discardId);
-      deleteIntervals.run(discardId);
-      deleteRecords.run(discardId);
-      deleteThresholds.run(discardId);
-      deleteSummaries.run(discardId);
-      deleteActivity.run(discardId);
+        // Purge discard
+        deleteSplits.run(discardId);
+        deleteIntervals.run(discardId);
+        deleteRecords.run(discardId);
+        deleteThresholds.run(discardId);
+        deleteSummaries.run(discardId);
+        deleteActivity.run(discardId);
+      })();
 
       purgedSet.add(discardId);
       result.activitiesPurged++;

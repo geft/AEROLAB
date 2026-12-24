@@ -106,6 +106,9 @@ function restoreWithLock(candidatePath: string): { success: boolean; activityCou
     const checkpoint = activeDb.pragma('wal_checkpoint(TRUNCATE)') as Array<{ busy: number }>;
     if (checkpoint.some(row => row.busy !== 0)) throw new Error('Database is busy; close other connections before restoring');
     closeDatabase();
+    for (const suffix of ['-wal', '-shm']) {
+      if (fs.existsSync(activeDbPath + suffix)) fs.unlinkSync(activeDbPath + suffix);
+    }
 
     fs.renameSync(activeDbPath, rollbackPath);
     movedOriginal = true;

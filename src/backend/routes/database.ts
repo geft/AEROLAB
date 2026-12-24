@@ -10,6 +10,7 @@ import { getDatabasePath, saveDatabasePath } from '../db/path.js';
 import { copyCurrentDatabaseTo, createSnapshot, restoreDatabaseFromFile, validateDatabaseSnapshot } from '../db/storage.js';
 import { listBackupFiles, pruneBackupFiles } from '../db/backup-retention.js';
 import { startMaintenance } from '../jobs/maintenance.js';
+import { currentDatabaseOperation } from '../application/database-operations.js';
 
 export { restoreDatabaseFromFile, validateDatabaseSnapshot } from '../db/storage.js';
 
@@ -155,9 +156,10 @@ export function isSafeBackupDirectory(dirPath: string): boolean {
   if (!dirPath || typeof dirPath !== 'string') return false;
   if ([...dirPath].some(ch => ch.charCodeAt(0) < 0x20)) return false;
   if (dirPath.includes('..')) return false;
+  if (/^\\\\|^\/\//.test(dirPath)) return false;
 
   const normalized = path.normalize(dirPath);
-  if (!path.isAbsolute(normalized)) return false;
+  if (!path.isAbsolute(normalized) || /^\\\\|^\/\//.test(normalized)) return false;
 
   const lower = normalized.toLowerCase().replace(/\\/g, '/');
   const forbiddenRoots = [
@@ -397,6 +399,9 @@ databaseRouter.post('/location', async (req: Request, res: Response) => {
       return res.status(409).json({ code: 'LOCATION_CHANGED', error: 'Selected file changed. Choose it again.' });
     }
     if (exists) {
+      if (!isSafeBackupDirectory(path.dirname(selectedPath))) {
+        return res.status(400).json({ code: 'INVALID_FOLDER', error: 'Choose an existing storage folder.' });
+      }
       const validation = validateDatabaseSnapshot(selectedPath);
       if (!validation.valid) return res.status(400).json({ code: 'INVALID_DATABASE', error: validation.error });
       const configPath = saveDatabasePath(selectedPath);
@@ -515,6 +520,13 @@ databaseRouter.post('/select-folder', (req: Request, res: Response) => {
 // GET /api/database/download
 databaseRouter.get('/download', (req: Request, res: Response) => {
   try {
+    const operation = currentDatabaseOperation();
+    if (operation) {
+      return res.status(409).json({
+        code: operation === 'import' ? 'ERR_IMPORT_BUSY' : 'DATABASE_BUSY',
+        error: 'Wait for the current database operation to finish.'
+      });
+    }
     const db = getDatabase();
     const tmpDir = os.tmpdir();
     const dateStr = new Date().toISOString().slice(0, 10);
@@ -524,8 +536,7 @@ databaseRouter.get('/download', (req: Request, res: Response) => {
     }
 
     // Create a safe snapshot
-    const normalized = tmpPath.replace(/\\/g, '/').replace(/'/g, "''");
-    db.prepare(`VACUUM INTO '${normalized}'`).run();
+    createSnapshot(db, tmpPath);
 
     // Fail closed: never stream a snapshot if credential sanitization fails.
     try {

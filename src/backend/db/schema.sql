@@ -166,6 +166,7 @@ CREATE TABLE IF NOT EXISTS physiological_thresholds (
 );
 
 CREATE INDEX IF NOT EXISTS idx_thresholds_date ON physiological_thresholds(effective_date DESC);
+CREATE INDEX IF NOT EXISTS idx_thresholds_source_activity ON physiological_thresholds(source_activity_id);
 
 -- Only fields a feature reads. Personal notes (shoes, schedule, goals, routes)
 -- were never rendered or computed with, so they are not stored at all.

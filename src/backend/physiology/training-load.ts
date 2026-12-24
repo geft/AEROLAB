@@ -85,7 +85,7 @@ export function calculateActivityTrainingLoad(
     for (const { b: curr, seconds: dtSec } of observedIntervals(records, r => r.elapsed_seconds ?? r.elapsedSeconds ?? NaN)) {
 
       const hr = curr.heart_rate ?? curr.heartRate ?? 0;
-      if (!Number.isFinite(hr) || hr < restingHr || hr > maxHr) continue;
+      if (!Number.isFinite(hr) || hr < 30 || hr > 240) continue;
 
       // Heart Rate Reserve fraction
       const hrrFraction = Math.min(1.0, Math.max(0, (hr - restingHr) / hrReserve));
@@ -144,15 +144,21 @@ export function calculateActivityTrainingLoad(
   };
 }
 
+function localDateString(date: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /**
  * Calculates current 7-day Acute Load, 28-day Chronic Load, ACWR, and the Optimal Load Tunnel timeline.
  */
 export function calculateTrainingStatus(
   db: Database.Database,
-  daysHistory: number = 90
+  daysHistory: number = 90,
+  asOfDate?: string
 ): TrainingStatusResult {
-  const historyDays = Number.isFinite(daysHistory) ? Math.max(1, Math.trunc(daysHistory)) : 90;
-  const today = new Date().toISOString().substring(0, 10);
+  const historyDays = Number.isFinite(daysHistory) ? Math.min(3650, Math.max(1, Math.trunc(daysHistory))) : 90;
+  const today = asOfDate && /^\d{4}-\d{2}-\d{2}$/.test(asOfDate) ? asOfDate : localDateString();
   const todayTime = Date.parse(today);
   // Aggregate all prior training. A chart's display window must not determine
   // the starting fitness baseline, and SQLite 'now' must not use a separate clock.
@@ -205,7 +211,7 @@ export function calculateTrainingStatus(
   const seedTime = Date.parse(timelineDates[0]) - 86400000;
   for (const [date, load] of dailyLoads) {
     const time = Date.parse(date);
-    if (time > seedTime) continue;
+    if (!Number.isFinite(time) || time > seedTime) continue;
     const daysAgo = (seedTime - time) / 86400000;
     runningAcute += load * Math.exp(-daysAgo / 7);
     runningChronic += load * Math.exp(-daysAgo / 28);

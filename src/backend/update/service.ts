@@ -175,12 +175,13 @@ export async function scheduleUpdateInstall(): Promise<ScheduledUpdate> {
     if (release.installerSize !== null && bytes.byteLength !== release.installerSize) {
       throw new UpdateServiceError('UPDATE_DOWNLOAD_FAILED', 'The installer download was incomplete.');
     }
-    if (release.checksumUrl) {
-      const expected = await fetchChecksum(release.checksumUrl);
-      const actual = createHash('sha256').update(bytes).digest('hex');
-      if (actual !== expected) {
-        throw new UpdateServiceError('UPDATE_CHECKSUM_FAILED', 'The installer checksum did not match the published digest.');
-      }
+    if (!release.checksumUrl) {
+      throw new UpdateServiceError('UPDATE_CHECKSUM_FAILED', 'The latest release does not include a SHA-256 checksum file.');
+    }
+    const expected = await fetchChecksum(release.checksumUrl);
+    const actual = createHash('sha256').update(bytes).digest('hex');
+    if (actual !== expected) {
+      throw new UpdateServiceError('UPDATE_CHECKSUM_FAILED', 'The installer checksum did not match the published digest.');
     }
 
     const stagingDir = getUpdateStagingDir();
