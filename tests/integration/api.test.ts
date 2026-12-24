@@ -1,5 +1,5 @@
 import { seedBenchmarkProfile } from '../fixtures/benchmark-runs.js';
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createServer } from '../../src/backend/server.js';
 import { getDatabase } from '../../src/backend/db/client.js';
@@ -11,12 +11,21 @@ describe('API Server Integration Tests', () => {
   const benchmarkContent = toCsv(getBenchmark('bench-easy-60'));
 
   beforeAll(() => {
+    // Pin the clock shortly after the September 2026 fixtures so the 90-day
+    // prediction-freshness window does not expire them as wall time advances.
+    // Only Date is faked, so supertest's real timers keep working.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-15T12:00:00'));
     // In-memory test DB
     process.env.DATABASE_PATH = ':memory:';
     // A replay must retain dated external evidence, rather than an arbitrary current cache.
     seedBenchmarkProfile(getDatabase(':memory:'), { datedThresholds: true });
     getDatabase().prepare("DELETE FROM activities WHERE id='benchmark-max-hr-evidence'").run();
     app = createServer();
+  });
+
+  afterAll(() => {
+    vi.useRealTimers();
   });
 
   it('GET /api/health returns ok status', async () => {
