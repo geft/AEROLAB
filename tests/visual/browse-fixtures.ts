@@ -155,6 +155,7 @@ const trainingLoad = {
 };
 
 export async function openBrowseFixture(page: Page): Promise<void> {
+  await page.clock.setFixedTime(new Date('2026-10-15T12:00:00'));
   await page.addInitScript(() => localStorage.setItem('aerolab_theme', 'dark'));
   await page.route('**/api/profile', route => route.fulfill({ json: profileData }));
   await page.route('**/api/thresholds', route => route.fulfill({ json: thresholdData }));

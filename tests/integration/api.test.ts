@@ -337,14 +337,43 @@ describe('API Server Integration Tests', () => {
   });
 
   it('POST /api/activities/:id/weather/refresh fetches historical microclimate weather', async () => {
-    const res = await request(app).post('/api/activities/bench-easy-60/weather/refresh');
-    expect(res.status).toBe(200);
-    expect(res.body.activity).toBeDefined();
-    expect(res.body.weather).toBeDefined();
-    if (res.body.weather.temperatureC !== null) {
-      expect(res.body.weather.temperatureC).toBeGreaterThan(0);
-      expect(res.body.weather.humidityPct).toBeGreaterThan(0);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.includes('open-meteo.com')) {
+        return {
+          ok: true,
+          json: async () => ({
+            hourly: {
+              time: ['2026-09-10T07:00', '2026-09-10T08:00'],
+              temperature_2m: [28.4, 29.1],
+              relative_humidity_2m: [80, 78],
+              apparent_temperature: [33.2, 34.0],
+              weather_code: [2, 2]
+            }
+          })
+        } as Response;
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          data: {
+            items: [{ readings: { pm25_one_hourly: { central: 42 } } }],
+            regionMetadata: [{ name: 'central', labelLocation: { latitude: 1.35, longitude: 103.82 } }]
+          }
+        })
+      } as Response;
+    });
+    try {
+      const res = await request(app).post('/api/activities/bench-easy-60/weather/refresh');
+      expect(res.status).toBe(200);
+      expect(res.body.activity).toBeDefined();
+      expect(res.body.weather).toBeDefined();
+      expect(res.body.weather.temperatureC).toBeCloseTo(28.4, 1);
+      expect(res.body.weather.humidityPct).toBe(80);
       expect(res.body.activity.weather_temperature_c).toBe(res.body.weather.temperatureC);
+      expect(fetchMock).toHaveBeenCalled();
+    } finally {
+      fetchMock.mockRestore();
     }
   });
 

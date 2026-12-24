@@ -35,6 +35,8 @@ describe('ProfileView UI Tests', () => {
   };
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-15T12:00:00'));
     vi.spyOn(globalThis, 'fetch').mockImplementation((url: any) => {
       const u = url.toString();
       if (u.includes('/api/profile')) {
@@ -56,6 +58,7 @@ describe('ProfileView UI Tests', () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 

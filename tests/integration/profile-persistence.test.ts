@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import request from 'supertest';
 import { createServer } from '../../src/backend/server.js';
 import { getDatabase } from '../../src/backend/db/client.js';
@@ -14,9 +14,15 @@ describe('Athlete Profile & Resting HR Persistence Tests', () => {
   let app: any;
 
   beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-15T12:00:00'));
     process.env.DATABASE_PATH = ':memory:';
     getDatabase(':memory:');
     app = createServer();
+  });
+
+  afterAll(() => {
+    vi.useRealTimers();
   });
 
   it('sets and verifies custom resting HR (54 bpm)', async () => {

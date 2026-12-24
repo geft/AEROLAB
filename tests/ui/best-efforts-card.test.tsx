@@ -59,6 +59,7 @@ describe('BestEffortsCard UI Tests', () => {
 
   afterEach(() => {
     cleanup();
+    localStorage.clear();
     vi.restoreAllMocks();
   });
 

@@ -170,13 +170,23 @@ describe('Best Efforts Tracker Unit Tests', () => {
       INSERT INTO activities (id, name, start_time, distance_meters, duration_seconds)
       VALUES ('act-5k-fast', '5k Race PB', '2026-09-10T08:00:00Z', 5000, 1260)
     `).run();
+    db.prepare(`
+      INSERT INTO activities (id, name, start_time, distance_meters, duration_seconds)
+      VALUES ('act-5k-prior', '2025 5k Race', '2025-05-10T08:00:00Z', 5000, 1200)
+    `).run();
 
-    const efforts = getAthleteBestEfforts(db);
+    const asOf2026 = new Date('2026-10-15T12:00:00');
+    const efforts = getAthleteBestEfforts(db, asOf2026);
     expect(efforts.allTime.length).toBeGreaterThan(0);
     const pb5k = efforts.allTime.find(e => e.targetId === '5k');
     expect(pb5k).toBeDefined();
-    expect(pb5k?.timeSeconds).toBe(1260);
+    expect(pb5k?.timeSeconds).toBe(1200);
     expect(pb5k?.source).toBe('estimated');
+    const cy5k = efforts.currentYear.find(e => e.targetId === '5k');
+    expect(cy5k).toBeDefined();
+    expect(cy5k?.activityId).toBe('act-5k-fast');
+    expect(cy5k?.timeSeconds).toBe(1260);
+    db.prepare("DELETE FROM activities WHERE id = 'act-5k-prior'").run();
 
     // Sparse telemetry is still usable; the fast finish beats the whole-run mean.
     const insert = db.prepare('INSERT INTO activity_records (activity_id, elapsed_seconds, distance_m) VALUES (?, ?, ?)');
