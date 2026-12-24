@@ -37,19 +37,20 @@ const FRAGMENT_LT1_MARGIN_BPM = 8;
 const STRIDE_DECELERATION_SECONDS = 15;
 
 /**
- * Brisk walking cadence still reaches close to 2.0 m/s (24 Dec 2026: a walk
- * recovery after a stride ran 1.6-1.86 m/s at 118-125 spm). The old 1.8 m/s
- * ceiling reset the walk timer on every brisk step, so the stride lost its
- * recovery and was demoted to a work rep. Anything above 2.0 m/s with a low
- * cadence is running with cadence dropout, not a walk.
+ * A walking recovery stays well below the stride's own peak speed. Express it
+ * as a share of that peak, not a fixed m/s, so it scales with the runner and
+ * the stride's intensity. On 24 Dec 2026 the peak was 4.38 m/s and the walk
+ * after the stride reached 1.86 m/s (42% of peak); a fixed 1.8 m/s ceiling
+ * reset the walk timer on every brisk step, so the stride lost its recovery
+ * and was demoted to a work rep.
  */
-const STRIDE_WALK_MAX_SPEED_MPS = 2.0;
+const STRIDE_WALK_MAX_SPEED_RATIO = 0.5;
 
 /** A stride is followed promptly by sustained walking/rest, rather than a jog.
  * HR may peak in this recovery, so it must not define the burst's end or require
  * an immediate HR drop. Confirm elapsed time, not a count of sparse samples.
  */
-function hasStrideRecovery(records: ActivityRecord[], burstEnd: number): boolean {
+function hasStrideRecovery(records: ActivityRecord[], burstEnd: number, walkSpeedCeiling: number): boolean {
   // Slowing from stride pace to a walk takes about ten seconds and belongs to
   // the stride, so promptness is measured from the moment the athlete stopped
   // running, not from the last sample above stride pace. On 3 Nov 2026 the
@@ -63,7 +64,7 @@ function hasStrideRecovery(records: ActivityRecord[], burstEnd: number): boolean
     const record = records[index];
     if (record.elapsedSeconds > decelerationEnd) break;
     const speed = record.speedMps;
-    if (speed == null || !Number.isFinite(speed) || speed <= 2) break;
+    if (speed == null || !Number.isFinite(speed) || speed <= walkSpeedCeiling) break;
     runningUntil = record.elapsedSeconds;
   }
   const windowEnd = runningUntil + 30;
@@ -77,9 +78,12 @@ function hasStrideRecovery(records: ActivityRecord[], burstEnd: number): boolean
     const cadence = record.cadence;
     const validSpeed = speed != null && Number.isFinite(speed) && speed >= 0;
     const validCadence = cadence != null && Number.isFinite(cadence) && cadence >= 0;
+    // During the slowdown out of a stride, cadence can sit right on the
+    // 128 spm walking boundary for one sample (24 Dec 2026: 128 spm at
+    // 1.27 m/s); at walking speed that sample is still part of the walk.
     const walking = validSpeed
-      ? speed <= STRIDE_WALK_MAX_SPEED_MPS && (!validCadence || cadence < 128)
-      : validCadence && cadence > 0 && cadence < 128;
+      ? speed <= walkSpeedCeiling && (!validCadence || cadence <= 128)
+      : validCadence && cadence > 0 && cadence <= 128;
     if (!walking || seconds <= 0 || seconds > MAX_OBSERVED_GAP_SECONDS) {
       slowStart = null;
       slowSeconds = 0;
@@ -472,7 +476,14 @@ export function detectIntervals(
   // A brief acceleration followed by continued running is a surge. Delayed HR
   // rise can persist into genuine walking recovery and must not veto a stride.
   for (const block of rawBlocks) {
-    if (block.type === 'stride' && !hasStrideRecovery(options.recoveryRecords ?? records, records[block.endIndex].elapsedSeconds)) block.type = 'work';
+    if (block.type !== 'stride') continue;
+    const stridePeakSpeed = Math.max(
+      ...records.slice(block.startIndex, block.endIndex + 1).map(r => r.speedMps ?? 0)
+    );
+    const walkSpeedCeiling = stridePeakSpeed * STRIDE_WALK_MAX_SPEED_RATIO;
+    if (!hasStrideRecovery(options.recoveryRecords ?? records, records[block.endIndex].elapsedSeconds, walkSpeedCeiling)) {
+      block.type = 'work';
+    }
   }
   const validRawBlocks = rawBlocks.filter(
     b => b.startIndex <= b.endIndex && b.startIndex >= 0 && b.endIndex < records.length
