@@ -462,9 +462,10 @@ export const PeriodProgressView: React.FC = () => {
 
             {/* EF Data Points */}
             {efPoints.map((pt, idx) => {
-              const isHovered = hoveredIndex === idx;
+              const hoveredPeriod = hoveredIndex != null ? periods[hoveredIndex]?.period : null;
+              const isHovered = pt.period === hoveredPeriod;
               return (
-                <g key={idx}>
+                <g key={pt.period}>
                   <circle
                     cx={pt.x}
                     cy={pt.y}

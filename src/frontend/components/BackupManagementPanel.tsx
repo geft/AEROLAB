@@ -36,6 +36,14 @@ const SnapshotHistoryRow: React.FC<SnapshotHistoryRowProps> = ({
     deploymentUrl?: string;
     error?: string;
   } | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleDeploy = async () => {
     if (!window.confirm(format(t.snapshot.deployProtectionConfirmation, { filename: snapshot.filename }))) return;
@@ -43,8 +51,9 @@ const SnapshotHistoryRow: React.FC<SnapshotHistoryRowProps> = ({
     setDeployment({ phase: 'checking' });
     try {
       const { jobId } = await deploySnapshotToVercel(snapshot.filename);
-      while (true) {
+      while (mountedRef.current) {
         const status = await getSnapshotDeploymentStatus(jobId);
+        if (!mountedRef.current) return;
         if (status.phase === 'complete' && status.deploymentUrl) {
           setDeployment({ phase: 'complete', deploymentUrl: status.deploymentUrl });
           break;
@@ -57,12 +66,13 @@ const SnapshotHistoryRow: React.FC<SnapshotHistoryRowProps> = ({
         await new Promise(resolve => setTimeout(resolve, 1200));
       }
     } catch (err) {
+      if (!mountedRef.current) return;
       const error = err instanceof ApiRequestError && err.code === 'ERR_SNAPSHOT_NOT_FOUND'
         ? t.snapshot.deploySnapshotMissing
         : `${t.snapshot.deployFailed} ${err instanceof Error ? err.message : ''}`.trim();
       setDeployment({ phase: 'failed', error });
     } finally {
-      setDeploying(false);
+      if (mountedRef.current) setDeploying(false);
     }
   };
 

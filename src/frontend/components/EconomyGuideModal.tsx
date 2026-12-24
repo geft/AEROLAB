@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, BookOpen, Target, CheckCircle } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext.js';
 
@@ -18,6 +18,16 @@ export const EconomyGuideModal: React.FC<EconomyGuideModalProps> = ({
   lt2Hr
 }) => {
   const { t } = useTranslation();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const effectiveLt1 = lt1Hr ?? '—';
@@ -76,15 +86,19 @@ export const EconomyGuideModal: React.FC<EconomyGuideModalProps> = ({
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-card economy-guide-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="economy-guide-modal-title"
         onClick={e => e.stopPropagation()}
         style={{ maxWidth: 680, maxHeight: '90vh', overflowY: 'auto' }}
       >
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <BookOpen size={20} color="var(--accent-cyan)" />
-            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{t.economyGuide.modalTitle}</h2>
+            <h2 id="economy-guide-modal-title" style={{ margin: 0, fontSize: '1.15rem' }}>{t.economyGuide.modalTitle}</h2>
           </div>
           <button
+            type="button"
             className="modal-close-btn"
             onClick={onClose}
             aria-label={t.common.closeGuide}

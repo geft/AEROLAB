@@ -239,6 +239,8 @@ export interface Translations {
     aerobicDecoupling: string;
     aerobicDecouplingDescSolid: string;
     aerobicDecouplingDescDrift: string;
+    aerobicDecouplingDescUnavailable: string;
+    detailLoadFailed: string;
     metersPerBeat: string;
     verticalOscillation: string;
     biomechanicalDynamics: string;
@@ -878,6 +880,7 @@ export interface Translations {
   };
   trainingLoad: {
     guideTooltip: string;
+    daysShort: string;
     acwrValue: string;
     optimalRangeLabel: string;
     maintainingRangeLabel: string;

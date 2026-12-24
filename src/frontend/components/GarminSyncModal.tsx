@@ -32,6 +32,15 @@ export const GarminSyncModal: React.FC<GarminSyncModalProps> = ({
   const inFlightRef = useRef(false);
   const onImportCompleteRef = useRef(onImportComplete);
 
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   useEffect(() => {
     onImportCompleteRef.current = onImportComplete;
   }, [onImportComplete]);
@@ -45,24 +54,26 @@ export const GarminSyncModal: React.FC<GarminSyncModalProps> = ({
     setResult(null);
     try {
       const response = await syncGarmin();
+      if (!mountedRef.current) return;
       setResult(response);
       setStatus(response.key);
       setPhase('done');
       if (response.imported > 0) onImportCompleteRef.current?.();
     } catch (err) {
+      if (!mountedRef.current) return;
       const code = err instanceof ApiRequestError ? err.code : null;
-      setError(apiErrorMessage(t, err, t.garminSync.syncFailed));
+      setError(apiErrorMessage(tRef.current, err, tRef.current.garminSync.syncFailed));
       setNeedsKey(code === 'GARMIN_KEY_MISSING' || code === 'GARMIN_KEY_INVALID');
       setPhase('error');
       if (code === 'GARMIN_KEY_MISSING' || code === 'GARMIN_KEY_INVALID') {
         void getGarminKeyStatus()
-          .then(data => setStatus(data?.key ?? null))
+          .then(data => { if (mountedRef.current) setStatus(data?.key ?? null); })
           .catch(() => undefined);
       }
     } finally {
       inFlightRef.current = false;
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) {
@@ -78,11 +89,11 @@ export const GarminSyncModal: React.FC<GarminSyncModalProps> = ({
       })
       .catch(err => {
         if (cancelled) return;
-        setError(apiErrorMessage(t, err, t.garminSync.syncFailed));
+        setError(apiErrorMessage(tRef.current, err, tRef.current.garminSync.syncFailed));
         setPhase('error');
       });
     return () => { cancelled = true; };
-  }, [isOpen, t]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || autoSyncRef.current || phase !== 'ready' || !status?.configured) return;

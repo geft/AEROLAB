@@ -12,6 +12,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { calculateAgeFromDob } from '../utils/formatters.js';
+import { estimateTanakaMaxHr } from '../../shared/heart-rate.js';
 import { useTranslation } from '../i18n/LanguageContext.js';
 
 interface OnboardingPageProps {
@@ -73,7 +74,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onCompleted }) =
 
   const tanakaMaxHr = useMemo(() => {
     if (!computedAge) return null;
-    return Math.round(208 - 0.7 * computedAge);
+    return estimateTanakaMaxHr(computedAge);
   }, [computedAge]);
 
 
@@ -296,10 +297,11 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onCompleted }) =
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+                <label htmlFor="onboarding-dob-input" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
                   {t.onboarding.dobLabel} <span style={{ color: '#ef4444' }}>*</span>
                 </label>
                 <input
+                  id="onboarding-dob-input"
                   type="date"
                   required
                   value={dob}
@@ -313,10 +315,11 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onCompleted }) =
                 )}
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+                <label htmlFor="onboarding-gender-select" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
                   {t.onboarding.genderLabel}
                 </label>
                 <select
+                  id="onboarding-gender-select"
                   value={gender}
                   onChange={e => setGender(e.target.value)}
                   style={inputStyle}
@@ -332,11 +335,12 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onCompleted }) =
 
             {/* Resting HR */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
+              <label htmlFor="onboarding-rhr-input" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.3rem' }}>
                 {t.onboarding.restingHrLabel} <span style={{ color: '#ef4444' }}>*</span>
               </label>
               <div style={{ position: 'relative' }}>
                 <input
+                  id="onboarding-rhr-input"
                   type="number"
                   min="30"
                   max="120"

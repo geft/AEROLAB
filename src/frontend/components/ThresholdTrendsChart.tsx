@@ -110,12 +110,32 @@ export const ThresholdTrendsChart: React.FC<ThresholdTrendsChartProps> = ({
   }, [filteredHistory, metric]);
 
   // Supporting observations remain visible even before a threshold is accepted.
-  const runWalkPoints = useMemo(() => showIndividualRuns ? [] : filteredHistory
-    .filter(h => h.lt1_evidence_usable && h.lt1_evidence_kind === 'run_walk')
-    .map(h => ({ ...sortedHistory.find(original => original.source_activity_id === h.source_activity_id && original.id === h.id),
-      ...h, isEvidence: true, lt1_hr: h.lt1_evidence_hr ?? null, lt1_pace_sec_km: h.lt1_evidence_pace ?? null,
-      confidence: h.lt1_evidence_confidence, activity_name: sortedHistory.find(original => original.id === h.id)?.activity_name,
-      notes: undefined })), [filteredHistory, sortedHistory, showIndividualRuns]);
+  const runWalkPoints = useMemo(() => {
+    if (showIndividualRuns) return [];
+    const byId = new Map<number | string | undefined, (typeof sortedHistory)[number]>();
+    const byActivityAndId = new Map<string, (typeof sortedHistory)[number]>();
+    for (const original of sortedHistory) {
+      if (!byId.has(original.id)) byId.set(original.id, original);
+      const key = `${original.source_activity_id ?? ''}:${original.id ?? ''}`;
+      if (!byActivityAndId.has(key)) byActivityAndId.set(key, original);
+    }
+    return filteredHistory
+      .filter(h => h.lt1_evidence_usable && h.lt1_evidence_kind === 'run_walk')
+      .map(h => {
+        const matched = byActivityAndId.get(`${h.source_activity_id ?? ''}:${h.id ?? ''}`);
+        const byIdMatch = byId.get(h.id);
+        return {
+          ...matched,
+          ...h,
+          isEvidence: true,
+          lt1_hr: h.lt1_evidence_hr ?? null,
+          lt1_pace_sec_km: h.lt1_evidence_pace ?? null,
+          confidence: h.lt1_evidence_confidence,
+          activity_name: byIdMatch?.activity_name,
+          notes: undefined
+        };
+      });
+  }, [filteredHistory, sortedHistory, showIndividualRuns]);
 
   // Chart Dimensions
   const width = 860;

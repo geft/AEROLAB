@@ -412,13 +412,25 @@ export const StatsView: React.FC = () => {
       {/* Aerobic Turnpoint Margin Educational Guide Modal */}
       {isMarginGuideOpen && (
         <div className="modal-overlay turnpoint-guide-overlay" onClick={() => setIsMarginGuideOpen(false)}>
-          <div className="modal-content turnpoint-guide-modal" style={{ maxWidth: 580 }} onClick={e => e.stopPropagation()}>
+          <div
+            className="modal-content turnpoint-guide-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="turnpoint-guide-modal-title"
+            style={{ maxWidth: 580 }}
+            onClick={e => e.stopPropagation()}
+          >
             <div className="modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <Zap size={20} color="#06b6d4" />
-                <h2 className="modal-title" style={{ color: 'var(--text-primary)' }}>{t.stats.turnpointGuideTitle}</h2>
+                <h2 id="turnpoint-guide-modal-title" className="modal-title" style={{ color: 'var(--text-primary)' }}>{t.stats.turnpointGuideTitle}</h2>
               </div>
-              <button className="modal-close-btn" onClick={() => setIsMarginGuideOpen(false)}>
+              <button
+                type="button"
+                className="modal-close-btn"
+                aria-label={t.common.closeGuide}
+                onClick={() => setIsMarginGuideOpen(false)}
+              >
                 <X size={20} />
               </button>
             </div>

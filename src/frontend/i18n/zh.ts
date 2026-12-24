@@ -211,6 +211,8 @@ export const zh: Translations = {
     aerobicDecoupling: '有氧脱钩率 (Pw:HR)',
     aerobicDecouplingDescSolid: '扎实稳健的有氧基础。心率漂移保持在 4.5% LT1 阈值之下。',
     aerobicDecouplingDescDrift: '检测到心率脱钩。心率相对于配速出现明显漂移。',
+    aerobicDecouplingDescUnavailable: '此次训练未能计算出有氧脱钩率。',
+    detailLoadFailed: '加载训练遥测详情失败',
     metersPerBeat: '单次心跳距离',
     verticalOscillation: '垂直振幅',
     biomechanicalDynamics: '生物力学动态',
@@ -1414,6 +1416,7 @@ export const zh: Translations = {
   },
   trainingLoad: {
     guideTooltip: "训练负荷指南",
+    daysShort: "{days}天",
     acwrValue: "（ACWR：{value}）",
     optimalRangeLabel: "最佳（ACWR {min} - {max}）",
     maintainingRangeLabel: "维持（{min} - {max}）",

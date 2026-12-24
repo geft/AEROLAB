@@ -1,11 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { ActivityDetailResponse, ActivityUpdate } from '../../types/api.js';
 import { getActivityDetail, refreshActivityWeather } from '../../api/client.js';
 import { useActivityRevision } from '../activity-revision.js';
+import { useTranslation } from '../../i18n/LanguageContext.js';
 
 export type DetailTab = 'telemetry' | 'splits' | 'strides' | 'coach';
 
 export function useActivityDetail(selectedActivityId: string | null, dataRefreshKey: number, onActivityUpdated?: (activity: ActivityUpdate) => void) {
+  const { t } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const revision = useActivityRevision();
   const [activeSubTab, setActiveSubTab] = useState<DetailTab>('telemetry');
   const [detailData, setDetailData] = useState<ActivityDetailResponse | null>(null);
@@ -64,7 +68,7 @@ export function useActivityDetail(selectedActivityId: string | null, dataRefresh
       .catch(err => {
         if (controller.signal.aborted || err.name === 'AbortError') return;
         console.error('Failed to load activity detail:', err);
-        setDetailError(err.message || 'Failed to load activity telemetry profile');
+        setDetailError(err.message || tRef.current.browse.detailLoadFailed);
         setCompletedDetailRequest(detailRequest);
       });
 

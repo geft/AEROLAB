@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useTranslation } from '../i18n/LanguageContext.js';
+import { formatDuration } from '../utils/formatters.js';
 
 interface RecordPoint {
   elapsed_seconds: number;
@@ -28,6 +29,19 @@ function recordPosition(records: RecordPoint[], index: number): number {
 export const CanvasRunChart: React.FC<CanvasRunChartProps> = ({ records, theme = 'dark' }) => {
   const { t, format } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayHasContentRef = useRef(false);
+  const chartBoundsRef = useRef<{
+    width: number;
+    height: number;
+    padding: { top: number; right: number; bottom: number; left: number };
+    chartW: number;
+    chartH: number;
+    minHr: number;
+    maxHr: number;
+    minPace: number;
+    maxPace: number;
+  } | null>(null);
   const [layoutTick, setLayoutTick] = useState(0);
   const [hoverData, setHoverData] = useState<{
     index: number;
@@ -107,6 +121,7 @@ export const CanvasRunChart: React.FC<CanvasRunChartProps> = ({ records, theme =
     const padding = { top: 20, right: 64, bottom: 30, left: 40 };
     const chartW = width - padding.left - padding.right;
     const chartH = height - padding.top - padding.bottom;
+    chartBoundsRef.current = { width, height, padding, chartW, chartH, minHr, maxHr, minPace, maxPace };
 
     // Draw Grid Lines
     ctx.strokeStyle = isLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.05)';
@@ -202,48 +217,74 @@ export const CanvasRunChart: React.FC<CanvasRunChartProps> = ({ records, theme =
       }
     }
     ctx.stroke();
+  }, [displayRecords, theme, layoutTick]);
 
-    // Keep the selected sample visible on the chart so the range control has
-    // an obvious point-to-line relationship, including its initial position.
-    const selectedIndex = hoverData?.index;
-    const selectedRecord = selectedIndex === undefined ? null : displayRecords[selectedIndex];
-    if (selectedRecord && selectedIndex !== undefined) {
-      const x = padding.left + recordPosition(displayRecords, selectedIndex) * chartW;
-      ctx.save();
-      ctx.beginPath();
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.55)' : 'rgba(255, 255, 255, 0.65)';
-      ctx.lineWidth = 1;
-      ctx.moveTo(x, padding.top);
-      ctx.lineTo(x, height - padding.bottom);
-      ctx.stroke();
-      ctx.setLineDash([]);
+  const hoverIndex = hoverData?.index ?? null;
 
-      const drawSelectedPoint = (y: number, color: string) => {
-        ctx.beginPath();
-        ctx.arc(x, y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = isLight ? '#ffffff' : '#0f172a';
-        ctx.stroke();
-      };
+  useEffect(() => {
+    const overlay = overlayCanvasRef.current;
+    const bounds = chartBoundsRef.current;
+    if (!overlay || !bounds) return;
+    if (hoverIndex == null && !overlayHasContentRef.current) return;
+    const ctx = overlay.getContext('2d');
+    if (!ctx) return;
 
-      if (selectedRecord.heart_rate && selectedRecord.heart_rate > 50) {
-        const y = height - padding.bottom - ((selectedRecord.heart_rate - minHr) / (maxHr - minHr || 1)) * chartH;
-        drawSelectedPoint(y, isLight ? '#b45309' : '#f59e0b');
-      }
-      const selectedSpeed = selectedRecord.speed_mps ?? selectedRecord.speedMps;
-      if (selectedSpeed && selectedSpeed > 1.0) {
-        const paceSec = Math.max(minPace, Math.min(maxPace, 1000 / selectedSpeed));
-        const yNorm = 1 - (paceSec - minPace) / (maxPace - minPace || 1);
-        const y = height - padding.bottom - yNorm * chartH;
-        drawSelectedPoint(y, isLight ? '#0369a1' : '#06b6d4');
-      }
-      ctx.restore();
+    const dpr = window.devicePixelRatio || 1;
+    const targetW = Math.round(bounds.width * dpr);
+    const targetH = Math.round(bounds.height * dpr);
+    if (overlay.width !== targetW || overlay.height !== targetH) {
+      overlay.width = targetW;
+      overlay.height = targetH;
     }
+    if (typeof ctx.setTransform === 'function') {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else {
+      ctx.scale(dpr, dpr);
+    }
+    ctx.clearRect(0, 0, bounds.width, bounds.height);
 
-  }, [displayRecords, theme, layoutTick, hoverData?.index]);
+    if (hoverIndex == null || !displayRecords[hoverIndex]) {
+      overlayHasContentRef.current = false;
+      return;
+    }
+    overlayHasContentRef.current = true;
+    const { height, padding, chartW, chartH, minHr, maxHr, minPace, maxPace } = bounds;
+    const isLight = theme === 'light';
+    const selectedRecord = displayRecords[hoverIndex];
+    const x = padding.left + recordPosition(displayRecords, hoverIndex) * chartW;
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = isLight ? 'rgba(15, 23, 42, 0.55)' : 'rgba(255, 255, 255, 0.65)';
+    ctx.lineWidth = 1;
+    ctx.moveTo(x, padding.top);
+    ctx.lineTo(x, height - padding.bottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const drawSelectedPoint = (y: number, color: string) => {
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = isLight ? '#ffffff' : '#0f172a';
+      ctx.stroke();
+    };
+
+    if (selectedRecord.heart_rate && selectedRecord.heart_rate > 50) {
+      const y = height - padding.bottom - ((selectedRecord.heart_rate - minHr) / (maxHr - minHr || 1)) * chartH;
+      drawSelectedPoint(y, isLight ? '#b45309' : '#f59e0b');
+    }
+    const selectedSpeed = selectedRecord.speed_mps ?? selectedRecord.speedMps;
+    if (selectedSpeed && selectedSpeed > 1.0) {
+      const paceSec = Math.max(minPace, Math.min(maxPace, 1000 / selectedSpeed));
+      const yNorm = 1 - (paceSec - minPace) / (maxPace - minPace || 1);
+      const y = height - padding.bottom - yNorm * chartH;
+      drawSelectedPoint(y, isLight ? '#0369a1' : '#06b6d4');
+    }
+    ctx.restore();
+  }, [displayRecords, theme, layoutTick, hoverIndex]);
 
   const getReadout = (index: number) => {
     const r = displayRecords[index];
@@ -267,7 +308,7 @@ export const CanvasRunChart: React.FC<CanvasRunChartProps> = ({ records, theme =
     };
   };
 
-  const formatElapsed = (timeSec: number) => `${Math.floor(timeSec / 60)}:${String(timeSec % 60).padStart(2, '0')}`;
+  const formatElapsed = (timeSec: number) => formatDuration(timeSec);
 
   const handleChartPointerMove = (event: React.PointerEvent<HTMLCanvasElement>) => {
     if (displayRecords.length < 2) return;
@@ -293,7 +334,7 @@ export const CanvasRunChart: React.FC<CanvasRunChartProps> = ({ records, theme =
       index = low;
       if (index > 0 && elapsed - displayRecords[index - 1].elapsed_seconds <= displayRecords[index].elapsed_seconds - elapsed) index--;
     }
-    setHoverData(getReadout(index));
+    setHoverData(prev => (prev?.index === index ? prev : getReadout(index)));
   };
 
   return (
@@ -328,12 +369,17 @@ export const CanvasRunChart: React.FC<CanvasRunChartProps> = ({ records, theme =
         </div>
       </div>
 
-      <div className="chart-canvas-wrapper">
+      <div className="chart-canvas-wrapper" style={{ position: 'relative' }}>
         <canvas
           ref={canvasRef}
           style={{ width: '100%', height: '100%', display: 'block' }}
           onPointerMove={handleChartPointerMove}
           onPointerLeave={() => setHoverData(null)}
+        />
+        <canvas
+          ref={overlayCanvasRef}
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', display: 'block' }}
         />
       </div>
       {displayRecords.length > 1 && (

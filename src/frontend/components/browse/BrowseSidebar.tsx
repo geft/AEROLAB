@@ -296,7 +296,7 @@ export const BrowseSidebar: React.FC<BrowseSidebarProps> = ({
                       <span className="session-time">{timeStr}</span>
                     </span>
                     <span className={`run-badge badge-${a.run_type || 'easy_base'}`}>
-                      {(t.runTypes as Record<string, string | undefined>)[a.run_type ?? ''] || (a.run_type || 'Easy').replace('_', ' ')}
+                      {(t.runTypes as Record<string, string | undefined>)[a.run_type ?? ''] || (a.run_type ? a.run_type.replace('_', ' ') : t.runTypes.easy_base)}
                     </span>
                   </div>
                   {a.is_treadmill && <span className="activity-context-badge">{t.browse.treadmillActivity}</span>}

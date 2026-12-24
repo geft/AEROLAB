@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext.js';
 import { apiErrorMessage } from '../api/errors.js';
@@ -14,6 +14,8 @@ type BusyState = 'idle' | 'checking' | 'installing';
  */
 export const UpdatePanel: React.FC = () => {
   const { t, format, formatDate } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [busy, setBusy] = useState<BusyState>('idle');
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
@@ -25,10 +27,10 @@ export const UpdatePanel: React.FC = () => {
         if (mounted) setStatus(data);
       })
       .catch(err => {
-        if (mounted) setMessage({ error: true, text: apiErrorMessage(t, err, t.updates.checkFailed) });
+        if (mounted) setMessage({ error: true, text: apiErrorMessage(tRef.current, err, tRef.current.updates.checkFailed) });
       });
     return () => { mounted = false; };
-  }, [t]);
+  }, []);
 
   const handleCheck = async () => {
     setBusy('checking');

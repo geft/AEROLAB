@@ -180,17 +180,14 @@ export const App: React.FC = () => {
 
   const handleOnboardingComplete = () => {
     setIsConfigured(true);
-    fetchActivities();
   };
 
   const handleRestoreComplete = async () => {
     await checkProfileConfigured();
-    await fetchActivities();
     invalidateActivityData();
   };
 
   const handleImportComplete = async () => {
-    await fetchActivities();
     invalidateActivityData();
   };
 
@@ -243,7 +240,6 @@ export const App: React.FC = () => {
         onTabChange={setActiveTab}
         onGarminSyncComplete={handleImportComplete}
         onOpenGarminSettings={() => setActiveTab('settings')}
-        onOpenBackup={() => setIsBackupOpen(true)}
         theme={theme}
         onToggleTheme={toggleTheme}
         snapshotMode={SNAPSHOT_MODE}
@@ -279,11 +275,7 @@ export const App: React.FC = () => {
           {activeTab === 'stats' && <StatsView />}
 
           {activeTab === 'profile' && (
-            <ProfileView
-              onOpenBackup={() => setIsBackupOpen(true)}
-              onNavigateToSettings={() => setActiveTab('settings')}
-              readOnly={SNAPSHOT_MODE}
-            />
+            <ProfileView readOnly={SNAPSHOT_MODE} />
           )}
 
           {!SNAPSHOT_MODE && activeTab === 'settings' && SettingsView && (

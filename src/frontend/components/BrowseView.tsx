@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { CanvasRunChart } from './CanvasRunChart';
 import { KmSplitsVisualizer } from './KmSplitsVisualizer.js';
-import { formatPace as formatPaceUtil } from '../utils/formatters.js';
+import { formatPace as formatPaceUtil, formatDuration } from '../utils/formatters.js';
+import { AEROBIC_DECOUPLING_GOOD_PCT } from '../../shared/heart-rate.js';
 import { useTranslation } from '../i18n/LanguageContext.js';
 import { BrowseSidebar } from './browse/BrowseSidebar.js';
 import { ActivityDetailHeader } from './browse/ActivityDetailHeader.js';
@@ -55,11 +56,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
 
   const formatPace = (secKm: number | null) => formatPaceUtil(secKm, false);
 
-  const formatTime = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const remainingSec = Math.round(sec % 60);
-    return `${mins}:${String(remainingSec).padStart(2, '0')}`;
-  };
+  const formatTime = (sec: number) => formatDuration(sec);
 
   const getTimeOfDay = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -118,7 +115,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
       />
 
       {/* Right Main Panel: Run Details */}
-      <main className="detail-panel">
+      <section className="detail-panel" aria-label={t.browse.tabTelemetry}>
         {safeActivities.length === 0 ? (
           <div
             style={{
@@ -320,13 +317,24 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
                       <span className="goal-card-title">{t.browse.aerobicDecoupling}</span>
                       <HeartPulse size={18} color="#06b6d4" />
                     </div>
-                    <div className="goal-stat-highlight" style={{ color: (act.aerobic_decoupling_pct ?? 0) < 4.5 ? '#10b981' : '#f59e0b' }}>
+                    <div
+                      className="goal-stat-highlight"
+                      style={{
+                        color: act.aerobic_decoupling_pct == null
+                          ? 'var(--text-muted)'
+                          : act.aerobic_decoupling_pct < AEROBIC_DECOUPLING_GOOD_PCT
+                            ? '#10b981'
+                            : '#f59e0b'
+                      }}
+                    >
                       {act.aerobic_decoupling_pct != null ? `${act.aerobic_decoupling_pct.toFixed(1)}%` : '—'}
                     </div>
                     <p className="goal-stat-desc">
-                      {(act.aerobic_decoupling_pct ?? 0) < 4.5
-                        ? t.browse.aerobicDecouplingDescSolid
-                        : t.browse.aerobicDecouplingDescDrift}
+                      {act.aerobic_decoupling_pct == null
+                        ? t.browse.aerobicDecouplingDescUnavailable
+                        : act.aerobic_decoupling_pct < AEROBIC_DECOUPLING_GOOD_PCT
+                          ? t.browse.aerobicDecouplingDescSolid
+                          : t.browse.aerobicDecouplingDescDrift}
                     </p>
                   </div>
 
@@ -397,7 +405,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({
             )}
           </>
         )}
-      </main>
+      </section>
     </div>
   );
 };

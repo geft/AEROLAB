@@ -13,7 +13,6 @@ interface NavbarProps {
   onTabChange: (tab: TabType) => void;
   onGarminSyncComplete?: () => void;
   onOpenGarminSettings?: () => void;
-  onOpenBackup?: () => void;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   snapshotMode?: boolean;
@@ -283,6 +282,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <button
                     type="button"
+                    aria-label={t.nav.decreaseFont}
                     onClick={decreaseFontSize}
                     disabled={fontSize === 'small'}
                     style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', width: 22, height: 22, borderRadius: 4, cursor: 'pointer' }}
@@ -292,6 +292,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span style={{ fontSize: '0.78rem', fontWeight: 600, minWidth: 36, textAlign: 'center' }}>{FONT_PERCENTAGES[fontSize]}%</span>
                   <button
                     type="button"
+                    aria-label={t.nav.increaseFont}
                     onClick={increaseFontSize}
                     disabled={fontSize === 'xlarge'}
                     style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)', width: 22, height: 22, borderRadius: 4, cursor: 'pointer' }}

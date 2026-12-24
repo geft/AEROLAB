@@ -46,6 +46,9 @@ export const BackupModal: React.FC<BackupModalProps> = ({
     >
       <div
         className="overview-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="backup-modal-title"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-subtle)',
@@ -75,7 +78,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({
               <HardDrive size={20} />
             </div>
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <h2 id="backup-modal-title" style={{ margin: 0, fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {t.backup.cardTitle}
               </h2>
               <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>

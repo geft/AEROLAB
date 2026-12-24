@@ -1,7 +1,7 @@
 import { useActivityRevision } from '../features/activity-revision.js';
 import React, { useState, useEffect } from 'react';
 import { Trophy, Medal } from 'lucide-react';
-import { formatPace } from '../utils/formatters.js';
+import { formatPace, formatDuration } from '../utils/formatters.js';
 import { useTranslation } from '../i18n/LanguageContext.js';
 import { getBestEfforts } from '../api/client.js';
 import type { BestEffortSource } from '../../shared/best-efforts.js';
@@ -33,7 +33,7 @@ export interface BestEffortsResponse {
 }
 
 export const BestEffortsCard: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, formatDate } = useTranslation();
   const revision = useActivityRevision();
   const [data, setData] = useState<BestEffortsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -74,14 +74,7 @@ export const BestEffortsCard: React.FC = () => {
 
   const formatSeconds = (sec: number): string => {
     if (!sec || isNaN(sec)) return '--:--';
-    const hrs = Math.floor(sec / 3600);
-    const mins = Math.floor((sec % 3600) / 60);
-    const s = Math.floor(sec % 60);
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    if (hrs > 0) {
-      return `${hrs}:${pad(mins)}:${pad(s)}`;
-    }
-    return `${mins}:${pad(s)}`;
+    return formatDuration(sec);
   };
 
   if (loading) {
@@ -192,7 +185,7 @@ export const BestEffortsCard: React.FC = () => {
                 </div>
 
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={isEmpty ? undefined : e!.activityName}>
-                  {isEmpty ? '' : (e!.activityDate ? e!.activityDate.substring(0, 10) : '')}
+                  {isEmpty ? '' : (e!.activityDate ? formatDate(e!.activityDate) : '')}
                 </div>
               </div>
             );

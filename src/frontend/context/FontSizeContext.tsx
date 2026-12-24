@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 
 export type FontSize = 'small' | 'medium' | 'large' | 'xlarge';
 
@@ -39,7 +39,7 @@ export const FontSizeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return 'medium';
   });
 
-  const setFontSize = (size: FontSize) => {
+  const setFontSize = useCallback((size: FontSize) => {
     // Cap strictly at available sizes
     const validSize = FONT_SIZES.includes(size) ? size : 'xlarge';
     setFontSizeState(validSize);
@@ -49,21 +49,31 @@ export const FontSizeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-font-size', validSize);
     }
-  };
+  }, []);
 
-  const increaseFontSize = () => {
-    const currentIndex = FONT_SIZES.indexOf(fontSize);
-    if (currentIndex < FONT_SIZES.length - 1) {
-      setFontSize(FONT_SIZES[currentIndex + 1]);
-    }
-  };
+  const increaseFontSize = useCallback(() => {
+    setFontSizeState(prev => {
+      const currentIndex = FONT_SIZES.indexOf(prev);
+      if (currentIndex < FONT_SIZES.length - 1) {
+        const next = FONT_SIZES[currentIndex + 1];
+        try { localStorage.setItem('aerolab_font_size', next); } catch { /* intentionally ignored: non-fatal */ }
+        return next;
+      }
+      return prev;
+    });
+  }, []);
 
-  const decreaseFontSize = () => {
-    const currentIndex = FONT_SIZES.indexOf(fontSize);
-    if (currentIndex > 0) {
-      setFontSize(FONT_SIZES[currentIndex - 1]);
-    }
-  };
+  const decreaseFontSize = useCallback(() => {
+    setFontSizeState(prev => {
+      const currentIndex = FONT_SIZES.indexOf(prev);
+      if (currentIndex > 0) {
+        const next = FONT_SIZES[currentIndex - 1];
+        try { localStorage.setItem('aerolab_font_size', next); } catch { /* intentionally ignored: non-fatal */ }
+        return next;
+      }
+      return prev;
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -71,8 +81,13 @@ export const FontSizeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [fontSize]);
 
+  const value = useMemo(
+    () => ({ fontSize, setFontSize, increaseFontSize, decreaseFontSize }),
+    [fontSize, setFontSize, increaseFontSize, decreaseFontSize]
+  );
+
   return (
-    <FontSizeContext.Provider value={{ fontSize, setFontSize, increaseFontSize, decreaseFontSize }}>
+    <FontSizeContext.Provider value={value}>
       {children}
     </FontSizeContext.Provider>
   );

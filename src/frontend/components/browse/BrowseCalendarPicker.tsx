@@ -150,6 +150,7 @@ export const BrowseCalendarPicker: React.FC<BrowseCalendarPickerProps> = ({
               alignItems: 'center'
             }}
             title={t.browse.previousYear}
+            aria-label={t.browse.previousYear}
           >
             <ChevronsLeft size={16} />
           </button>
@@ -167,6 +168,7 @@ export const BrowseCalendarPicker: React.FC<BrowseCalendarPickerProps> = ({
               alignItems: 'center'
             }}
             title={t.browse.previousMonth}
+            aria-label={t.browse.previousMonth}
           >
             <ChevronLeft size={16} />
           </button>
@@ -191,6 +193,7 @@ export const BrowseCalendarPicker: React.FC<BrowseCalendarPickerProps> = ({
               alignItems: 'center'
             }}
             title={t.browse.nextMonth}
+            aria-label={t.browse.nextMonth}
           >
             <ChevronRight size={16} />
           </button>
@@ -208,6 +211,7 @@ export const BrowseCalendarPicker: React.FC<BrowseCalendarPickerProps> = ({
               alignItems: 'center'
             }}
             title={t.browse.nextYear}
+            aria-label={t.browse.nextYear}
           >
             <ChevronsRight size={16} />
           </button>

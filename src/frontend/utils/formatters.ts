@@ -10,8 +10,9 @@ import { LOCALES } from '../i18n/types.js';
  */
 export function formatPace(secKm: number | null | undefined, includeUnit: boolean = true): string {
   if (!secKm || isNaN(secKm) || secKm <= 0) return '—';
-  const mins = Math.floor(secKm / 60);
-  const secs = Math.round(secKm % 60);
+  const total = Math.round(secKm);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
   const paddedSecs = String(secs).padStart(2, '0');
   return includeUnit ? `${mins}:${paddedSecs}/km` : `${mins}:${paddedSecs}`;
 }
@@ -38,9 +39,10 @@ export function formatDate(
  */
 export function formatDuration(seconds: number | null | undefined): string {
   if (!seconds || isNaN(seconds) || seconds <= 0) return '0:00';
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = Math.round(seconds % 60);
+  const total = Math.round(seconds);
+  const hrs = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
 
   if (hrs > 0) {
     return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;

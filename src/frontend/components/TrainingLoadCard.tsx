@@ -31,7 +31,7 @@ export interface TrainingStatusData {
 }
 
 export const TrainingLoadCard: React.FC = () => {
-  const { t, format } = useTranslation();
+  const { t, format, formatDate } = useTranslation();
   const revision = useActivityRevision();
   const [days, setDays] = useState<number>(30);
   const [data, setData] = useState<TrainingStatusData | null>(null);
@@ -56,6 +56,15 @@ export const TrainingLoadCard: React.FC = () => {
       .catch(() => { if (!cancelled) setLoadedDays(request); });
     return () => { cancelled = true; };
   }, [days, request]);
+
+  useEffect(() => {
+    if (!showGuide) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowGuide(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showGuide]);
 
   if (loading && !data) {
     return (
@@ -135,11 +144,7 @@ export const TrainingLoadCard: React.FC = () => {
   // X-axis date tick helper
   const formatDateTick = (dateStr: string) => {
     try {
-      const parts = dateStr.split('-');
-      if (parts.length === 3) {
-        return `${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}`;
-      }
-      return dateStr.slice(5);
+      return formatDate(`${dateStr}T00:00:00`, { month: 'numeric', day: 'numeric' });
     } catch {
       return dateStr.slice(5);
     }
@@ -204,7 +209,7 @@ export const TrainingLoadCard: React.FC = () => {
                   transition: 'all 0.15s ease'
                 }}
               >
-                {d}D
+                {format(t.trainingLoad.daysShort, { days: d })}
               </button>
             ))}
           </div>
@@ -472,34 +477,46 @@ export const TrainingLoadCard: React.FC = () => {
 
       {/* Explanation Guide Modal */}
       {showGuide && (
-        <div className="training-load-guide-overlay" style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.7)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '1rem'
-        }}>
-          <div className="training-load-guide-modal" style={{
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 14,
-            padding: '1.5rem',
-            maxWidth: 520,
-            width: '100%',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.5)'
-          }}>
+        <div
+          className="training-load-guide-overlay"
+          onClick={() => setShowGuide(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.7)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem'
+          }}
+        >
+          <div
+            className="training-load-guide-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="training-load-guide-title"
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 14,
+              padding: '1.5rem',
+              maxWidth: 520,
+              width: '100%',
+              boxShadow: '0 10px 30px rgba(0,0,0,0.5)'
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-              <h4 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              <h4 id="training-load-guide-title" style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                 {t.trainingLoad.guideTitle}
               </h4>
               <button
                 type="button"
+                aria-label={t.common.closeGuide}
                 onClick={() => setShowGuide(false)}
                 style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
               >

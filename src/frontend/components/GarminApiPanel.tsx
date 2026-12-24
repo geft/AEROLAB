@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, ExternalLink, KeyRound, Trash2 } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext.js';
 import { apiErrorMessage } from '../api/errors.js';
@@ -17,6 +17,8 @@ function toDateInput(value: string | null): string {
 
 export const GarminApiPanel: React.FC = () => {
   const { t, format, formatDate } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const [status, setStatus] = useState<GarminKeyStatus | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -33,10 +35,10 @@ export const GarminApiPanel: React.FC = () => {
         setExpiry(toDateInput(key?.expiresAt ?? null));
       })
       .catch(err => {
-        if (mounted) setMessage({ type: 'error', text: apiErrorMessage(t, err, t.garminSync.syncFailed) });
+        if (mounted) setMessage({ type: 'error', text: apiErrorMessage(tRef.current, err, tRef.current.garminSync.syncFailed) });
       });
     return () => { mounted = false; };
-  }, [t]);
+  }, []);
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();

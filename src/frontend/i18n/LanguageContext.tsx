@@ -1,5 +1,5 @@
 import { formatDateValue } from './date-format.js';
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { Language, Translations, LOCALES, PluralForms } from './types';
 import { en } from './en';
 import { zh } from './zh';
@@ -70,27 +70,29 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [language, setLanguageState] = useState<Language>(() => {
     try {
       const stored = localStorage.getItem('aerolab_lang');
-      if (stored === 'en') {
+      if (stored === 'en' || stored === 'zh') {
         return stored;
-      }
-      if (stored === 'zh') {
-        // Reset and purge accidental Chinese selection back to English
-        localStorage.removeItem('aerolab_lang');
       }
     } catch { /* best-effort cleanup: safe to ignore */ }
     return 'en';
   });
 
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     try {
       localStorage.setItem('aerolab_lang', lang);
     } catch { /* best-effort cleanup: safe to ignore */ }
-  };
+  }, []);
 
-  const toggleLanguage = () => {
-    setLanguage(language === 'en' ? 'zh' : 'en');
-  };
+  const toggleLanguage = useCallback(() => {
+    setLanguageState(prev => {
+      const next: Language = prev === 'en' ? 'zh' : 'en';
+      try {
+        localStorage.setItem('aerolab_lang', next);
+      } catch { /* best-effort cleanup: safe to ignore */ }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -116,7 +118,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [language]
   );
 
-  const value: LanguageContextType = {
+  const value: LanguageContextType = useMemo(() => ({
     language,
     locale: LOCALES[language],
     setLanguage,
@@ -125,7 +127,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     formatDate,
     format,
     plural
-  };
+  }), [language, setLanguage, toggleLanguage, formatDate, format, plural]);
 
   return (
     <LanguageContext.Provider value={value}>

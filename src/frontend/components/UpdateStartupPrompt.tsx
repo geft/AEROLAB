@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Download, X } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext.js';
 import { apiErrorMessage } from '../api/errors.js';
@@ -17,6 +17,8 @@ const AUTO_INSTALL_SECONDS = 10;
  */
 export const UpdateStartupPrompt: React.FC = () => {
   const { t, format } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const [pending, setPending] = useState<UpdateStatus | null>(null);
   const [applying, setApplying] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -46,10 +48,10 @@ export const UpdateStartupPrompt: React.FC = () => {
     try {
       await applyUpdate();
     } catch (err) {
-      setError(apiErrorMessage(t, err, t.updates.startupError));
+      setError(apiErrorMessage(tRef.current, err, tRef.current.updates.startupError));
       setApplying(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     if (!pending || applying || dismissed || error) return;

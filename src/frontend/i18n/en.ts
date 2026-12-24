@@ -211,6 +211,8 @@ export const en: Translations = {
     aerobicDecoupling: 'Aerobic Decoupling (Pa:Hr)',
     aerobicDecouplingDescSolid: 'Solid aerobic base. Cardiac drift stayed below the 4.5% LT1 threshold.',
     aerobicDecouplingDescDrift: 'Cardiac drift detected. Heart rate drifted higher relative to pace.',
+    aerobicDecouplingDescUnavailable: 'Aerobic decoupling could not be computed for this session.',
+    detailLoadFailed: 'Failed to load activity telemetry profile',
     metersPerBeat: 'Meters / Beat',
     verticalOscillation: 'Vertical Oscillation',
     biomechanicalDynamics: 'Biomechanical Dynamics',
@@ -821,6 +823,7 @@ export const en: Translations = {
   },
   trainingLoad: {
     guideTooltip: "Training Load Guide",
+    daysShort: "{days}D",
     acwrValue: "(ACWR: {value})",
     optimalRangeLabel: "Optimal ({min} - {max} ACWR)",
     maintainingRangeLabel: "Maintaining ({min} - {max})",

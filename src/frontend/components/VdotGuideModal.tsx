@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Award, Zap, CheckCircle, Target } from 'lucide-react';
 import { formatPace } from '../utils/formatters.js';
 import { useTranslation } from '../i18n/LanguageContext.js';
+import { deriveVdotTrainingPaceRanges } from '../../shared/vdot.js';
 
 interface VdotGuideModalProps {
   isOpen: boolean;
@@ -15,21 +16,23 @@ export const VdotGuideModal: React.FC<VdotGuideModalProps> = ({
   currentVdot = null
 }) => {
   const { t } = useTranslation();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const effVdot = currentVdot && currentVdot >= 25 && currentVdot <= 85 ? currentVdot : 45.0;
-  // Calculate threshold velocity (m/min) at 88% VO2max from VDOT
-  const a = 0.000104;
-  const b = 0.182258;
-  const c = -(0.88 * effVdot + 4.6);
-  const disc = Math.max(0, b * b - 4 * a * c);
-  const vMpm = (-b + Math.sqrt(disc)) / (2 * a);
-  const thresholdSecKm = vMpm > 0 ? (1000 / vMpm) * 60 : 277;
-
-  const easyPaceRange = `${formatPace(thresholdSecKm * 1.28)} – ${formatPace(thresholdSecKm * 1.42)}`;
-  const marathonPaceRange = `${formatPace(thresholdSecKm * 1.10)} – ${formatPace(thresholdSecKm * 1.16)}`;
-  const thresholdPaceRange = `${formatPace(thresholdSecKm * 0.98)} – ${formatPace(thresholdSecKm * 1.02)}`;
-  const intervalPaceRange = `${formatPace(thresholdSecKm * 0.91)} – ${formatPace(thresholdSecKm * 0.94)}`;
+  const ranges = deriveVdotTrainingPaceRanges(currentVdot);
+  const easyPaceRange = `${formatPace(ranges.easy[0], false)} – ${formatPace(ranges.easy[1], false)}`;
+  const marathonPaceRange = `${formatPace(ranges.marathon[0], false)} – ${formatPace(ranges.marathon[1], false)}`;
+  const thresholdPaceRange = `${formatPace(ranges.threshold[0], false)} – ${formatPace(ranges.threshold[1], false)}`;
+  const intervalPaceRange = `${formatPace(ranges.interval[0], false)} – ${formatPace(ranges.interval[1], false)}`;
 
   const tiers = [
     {
@@ -88,15 +91,19 @@ export const VdotGuideModal: React.FC<VdotGuideModalProps> = ({
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-card vdot-guide-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vdot-guide-modal-title"
         onClick={e => e.stopPropagation()}
         style={{ maxWidth: 680, maxHeight: '90vh', overflowY: 'auto' }}
       >
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <Award size={20} color="#8b5cf6" />
-            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{t.vdotGuide.modalTitle}</h2>
+            <h2 id="vdot-guide-modal-title" style={{ margin: 0, fontSize: '1.15rem' }}>{t.vdotGuide.modalTitle}</h2>
           </div>
           <button
+            type="button"
             className="modal-close-btn"
             onClick={onClose}
             aria-label={t.common.closeGuide}

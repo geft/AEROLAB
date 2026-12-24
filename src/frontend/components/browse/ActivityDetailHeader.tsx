@@ -227,8 +227,10 @@ export const ActivityDetailHeader: React.FC<ActivityDetailHeaderProps> = ({
               <h1 style={{ margin: 0 }}>{translateActivityName(getDisplayTitle(act, t), language, t.browse.coachLegacyTemplates)}</h1>
               {isTreadmill && <span className="activity-context-badge">{t.browse.treadmillActivity}</span>}
               {!readOnly && <button
+                type="button"
                 onClick={() => { setCustomTitle(act.name ?? ''); setIsEditingTitle(true); }}
                 title={t.browse.renameTooltip}
+                aria-label={t.browse.renameTooltip}
                 style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: '0.2rem', display: 'flex', alignItems: 'center' }}
               >
                 <Edit2 size={16} />

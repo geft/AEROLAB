@@ -1,4 +1,10 @@
-import { resolveHeartRateProfile } from '../../shared/heart-rate.js';
+import {
+  resolveHeartRateProfile,
+  estimateTanakaMaxHr,
+  KARVONEN_LT1_FRACTION,
+  KARVONEN_LT2_FRACTION,
+  LT2_FROM_LT1_PACE_FACTOR
+} from '../../shared/heart-rate.js';
 import { getDefaultZones } from '../../backend/physiology/zones.js';
 import type { ThresholdsResponse } from '../types/api.js';
 import { getProfile, updateProfile } from '../api/client.js';
@@ -19,8 +25,6 @@ interface ObservedPeakData {
 }
 
 interface ProfileViewProps {
-  onOpenBackup?: () => void;
-  onNavigateToSettings?: () => void;
   readOnly?: boolean;
 }
 
@@ -79,9 +83,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ readOnly = false }) =>
     return dob ? calculateAgeFromDob(dob, 0) : null;
   }, [dob]);
 
-  // Live Tanaka formula calculation based on current form age: 208 - 0.7 * age
+  // Live Tanaka formula calculation based on current form age
   const liveTanaka = useMemo(() => {
-    return computedAge ? Math.round(208 - 0.7 * computedAge) : tanakaMaxHr;
+    return computedAge ? estimateTanakaMaxHr(computedAge) : tanakaMaxHr;
   }, [computedAge, tanakaMaxHr]);
 
   // Effective Max HR used across UI and zones
@@ -93,8 +97,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ readOnly = false }) =>
     const resolved = resolveHeartRateProfile({ maxHr: effectiveMaxHr, restingHr: Number(restingHr), dob });
     const rhr = resolved.restingHr;
     const max = resolved.maxHr;
-    const lt1 = (currentThresholds?.source === 'calibrated' ? currentThresholds.lt1Hr : null) || Math.round(rhr + (max - rhr) * 0.65);
-    const lt2 = (currentThresholds?.source === 'calibrated' ? currentThresholds.lt2Hr : null) || Math.round(rhr + (max - rhr) * 0.82);
+    const lt1 = (currentThresholds?.source === 'calibrated' ? currentThresholds.lt1Hr : null) || Math.round(rhr + (max - rhr) * KARVONEN_LT1_FRACTION);
+    const lt2 = (currentThresholds?.source === 'calibrated' ? currentThresholds.lt2Hr : null) || Math.round(rhr + (max - rhr) * KARVONEN_LT2_FRACTION);
 
     return getDefaultZones(max, lt1, lt2, rhr);
   }, [restingHr, effectiveMaxHr, currentThresholds, dob]);
@@ -140,7 +144,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ readOnly = false }) =>
   const lt1Pace = currentThresholds?.lt1PaceSecKm ? formatPace(currentThresholds.lt1PaceSecKm) : '--';
   const lt2Pace = currentThresholds?.lt2PaceSecKm
     ? formatPace(currentThresholds.lt2PaceSecKm)
-    : (currentThresholds?.lt1PaceSecKm ? `${formatPace(Math.round(currentThresholds.lt1PaceSecKm * 0.86))} (Est.)` : '--');
+    : (currentThresholds?.lt1PaceSecKm
+        ? format(t.progress.estimatedPace, { pace: formatPace(Math.round(currentThresholds.lt1PaceSecKm * LT2_FROM_LT1_PACE_FACTOR)) })
+        : '--');
   const lt1HrDisplay = currentThresholds?.lt1Range && currentThresholds.lt1Range[0] !== currentThresholds.lt1Range[1]
     ? `${currentThresholds.lt1Range[0]}–${currentThresholds.lt1Range[1]}`
     : String(currentThresholds?.lt1Hr ?? '—');
@@ -249,8 +255,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ readOnly = false }) =>
 
             {/* 3. Biological Gender */}
             <div className="form-group">
-              <label className="form-label">{t.profile.gender}</label>
+              <label htmlFor="profile-gender-select" className="form-label">{t.profile.gender}</label>
               <select
+                id="profile-gender-select"
                 className="form-input"
                 value={gender}
                 onChange={e => setGender(e.target.value)}
@@ -263,15 +270,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ readOnly = false }) =>
 
             {/* 4. Resting Heart Rate */}
             <div className="form-group">
-              <label className="form-label">{t.profile.restingHr}</label>
+              <label htmlFor="profile-rhr-input" className="form-label">{t.profile.restingHr}</label>
               <input
+                id="profile-rhr-input"
                 type="number"
                 className="form-input"
                 value={restingHr}
-                onChange={e => setRestingHr(Number(e.target.value))}
+                onChange={e => setRestingHr(e.target.value === '' ? '' : Number(e.target.value))}
                 placeholder={t.profile.restingHrPlaceholder}
-                min="35"
-                max="100"
+                min="30"
+                max="120"
               />
             </div>
           </div>

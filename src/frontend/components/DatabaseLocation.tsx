@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Database, RefreshCw } from 'lucide-react';
 import { useTranslation } from '../i18n/LanguageContext.js';
 import type { DatabaseStatus, MaintenanceStatus } from '../types/api.js';
@@ -6,6 +6,8 @@ import { ApiRequestError, chooseDatabaseLocation, getDatabaseStatus, getMaintena
 
 export const DatabaseLocation: React.FC = () => {
   const { t } = useTranslation();
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   const [status, setStatus] = useState<DatabaseStatus | null>(null);
   const [selected, setSelected] = useState<{ path: string; exists: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -13,16 +15,22 @@ export const DatabaseLocation: React.FC = () => {
   const [maintenance, setMaintenance] = useState<MaintenanceStatus>({ status: 'idle' });
 
   useEffect(() => {
+    let mounted = true;
     void getDatabaseStatus()
-      .then((data: DatabaseStatus) => setStatus(data))
-      .catch(() => setMessage({ error: true, text: t.databaseLocation.statusFailed }));
-  }, [t.databaseLocation.statusFailed]);
+      .then((data: DatabaseStatus) => { if (mounted) setStatus(data); })
+      .catch(() => { if (mounted) setMessage({ error: true, text: tRef.current.databaseLocation.statusFailed }); });
+    return () => { mounted = false; };
+  }, []);
 
   useEffect(() => {
-    const refresh = () => { void getMaintenanceStatus().then(data => setMaintenance(data)).catch(() => {}); };
+    let mounted = true;
+    const refresh = () => { void getMaintenanceStatus().then(data => { if (mounted) setMaintenance(data); }).catch(() => {}); };
     refresh();
     const interval = window.setInterval(refresh, 3000);
-    return () => window.clearInterval(interval);
+    return () => {
+      mounted = false;
+      window.clearInterval(interval);
+    };
   }, []);
 
   const choose = async () => {
