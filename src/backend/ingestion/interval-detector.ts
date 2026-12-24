@@ -408,6 +408,71 @@ export function detectIntervals(
     }
   }
 
+  // Boundary expansion for strides:
+  // When bursting into a stride from a dead stop or walk, wrist optical sensors often
+  // register cadence as 0 for 3-8s (sensor latency/dropout) even while speed surges to 5+ m/s,
+  // and arm swing drops to 0 during deceleration. We bridge these sensor dropouts by checking
+  // if adjacent records have cadence dropout (cadence == 0 or < 130) while moving at sprint velocity.
+  for (let i = 0; i < rawBlocks.length; i++) {
+    if (rawBlocks[i].type === 'stride') {
+      const blockRecs = records.slice(rawBlocks[i].startIndex, rawBlocks[i].endIndex + 1);
+      const stridePeakSpeed = Math.max(...blockRecs.map(r => r.speedMps ?? 0));
+
+      if (stridePeakSpeed > 0) {
+        // Backward expansion (acceleration phase with cadence latency)
+        if (i > 0 && rawBlocks[i - 1].type === 'recovery') {
+          const prevRec = rawBlocks[i - 1];
+          let backfilledStart = rawBlocks[i].startIndex;
+          while (
+            backfilledStart > prevRec.startIndex &&
+            records[rawBlocks[i].startIndex].elapsedSeconds - records[backfilledStart - 1].elapsedSeconds <= 12
+          ) {
+            const r = records[backfilledStart - 1];
+            if (!r) break;
+            const cad = r.cadence ?? 0;
+            const spd = r.speedMps ?? 0;
+            const isSensorLagSprint = (cad === 0 || cad < 130) && spd >= stridePeakSpeed * 0.65;
+            if (isSensorLagSprint) {
+              backfilledStart--;
+            } else {
+              break;
+            }
+          }
+          if (backfilledStart < rawBlocks[i].startIndex) {
+            prevRec.endIndex = backfilledStart - 1;
+            rawBlocks[i].startIndex = backfilledStart;
+          }
+        }
+
+        // Forward expansion (deceleration phase with cadence dropout)
+        if (i < rawBlocks.length - 1 && rawBlocks[i + 1].type === 'recovery') {
+          const nextRec = rawBlocks[i + 1];
+          let forwardEnd = rawBlocks[i].endIndex;
+          while (
+            forwardEnd < nextRec.endIndex &&
+            records[forwardEnd + 1].elapsedSeconds - records[rawBlocks[i].endIndex].elapsedSeconds <= 8
+          ) {
+            const r = records[forwardEnd + 1];
+            if (!r) break;
+            const cad = r.cadence ?? 0;
+            const spd = r.speedMps ?? 0;
+            const isDecelDropout = (cad === 0 || cad < 130) && spd >= stridePeakSpeed * 0.60;
+            if (isDecelDropout) {
+              forwardEnd++;
+            } else {
+              break;
+            }
+          }
+          if (forwardEnd > rawBlocks[i].endIndex) {
+            nextRec.startIndex = forwardEnd + 1;
+            rawBlocks[i].endIndex = forwardEnd;
+          }
+        }
+      }
+    }
+  }
+
+  // Filter out any blocks fully consumed by expansions and ensure bounds
   // A brief acceleration followed by continued running is a surge. Delayed HR
   // rise can persist into genuine walking recovery and must not veto a stride.
   for (const block of rawBlocks) {

@@ -182,12 +182,12 @@ describe('Classifier robustness across independent recording variations', () => 
     }
   });
 
-  it('validates a short calibrated burst and still rejects stationary sensor spikes', () => {
+  it('validates a short calibrated burst after capturing deceleration, and still rejects stationary sensor spikes', () => {
     for (const sampling of [[1], [2], [5], [1, 4, 2, 3]]) {
       const records = recording([
         { seconds: 900, hr: 140, cadence: 170, speed: 2.5 },
         { seconds: 60, hr: 130, cadence: 100, speed: 1.2 },
-        { seconds: 12, hr: 135, cadence: 196, speed: 4.5 },
+        { seconds: 8, hr: 135, cadence: 196, speed: 4.5 },
         { seconds: 4, hr: 145, cadence: 94, speed: 2.8 },
         { seconds: 60, hr: 140, cadence: 100, speed: 1.2 },
         { seconds: 1200, hr: 192, cadence: 185, speed: 4.8 },
@@ -198,6 +198,8 @@ describe('Classifier robustness across independent recording variations', () => 
       expect(strides, `sampling ${sampling}`).toHaveLength(1);
       expect(strides[0].durationSeconds).toBeGreaterThanOrEqual(8);
       expect(strides[0].distanceMeters).toBeGreaterThanOrEqual(25);
+      // The fast core exceeds the calibrated anchor even though including the
+      // deceleration can pull the complete stride's average below that anchor.
       expect(strides[0].peakSpeedMps).toBeGreaterThan(4.3);
       const stationary = records.map(record => ({ ...record,
         distanceMeters: record.elapsedSeconds >= 960 && record.elapsedSeconds <= 972
